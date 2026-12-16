@@ -4,10 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Afterhours Éxitos — self-hosted web radio with live track ID</title>
-<meta name="description" content="A self-hosted web radio player for 25 Ibiza and European dance stations, with live track identification from ICY metadata and Shazam fingerprinting, album art, play history, and one-click Spotify saving." />
+<meta name="description" content="A self-hosted web radio player for 25 Ibiza and European dance stations, with live track identification (ICY metadata, then the broadcaster's playlist, then Shazam), album art, play history, and saving to Spotify Liked Songs or any of your playlists." />
 
 <meta property="og:title" content="Afterhours Éxitos" />
-<meta property="og:description" content="Self-hosted web radio with live track identification — ICY metadata first, Shazam fingerprinting as fallback." />
+<meta property="og:description" content="Self-hosted web radio with live track identification — ICY metadata first, the broadcaster's playlist second, Shazam fingerprinting as a last resort." />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="shot-player.jpg" />
 
@@ -128,9 +128,9 @@
   }
   .lede { font-size: 1.04rem; color: var(--muted); max-width: 46rem; margin-bottom: 40px; }
 
-  /* ── The two-source cascade ──────────────────────────────────────────── */
-  .cascade { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
-  @media (max-width: 760px) { .cascade { grid-template-columns: 1fr; } }
+  /* ── The three-source cascade ────────────────────────────────────────── */
+  .cascade { display: grid; gap: 18px; grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 900px) { .cascade { grid-template-columns: 1fr; } }
 
   .step {
     background: var(--white); border: 1px solid var(--line);
@@ -143,6 +143,7 @@
     width: 26px; height: 26px; border-radius: 50%;
     display: grid; place-items: center; margin-bottom: 14px;
   }
+  .step.second .step-num { background: #3E9BC9; }
   .step.fallback .step-num { background: var(--turquoise); color: #06303a; }
   .step h3 { font-size: 1.08rem; margin-bottom: 9px; }
   .step p { font-size: 0.93rem; color: var(--muted); }
@@ -187,6 +188,15 @@
   section.alt .feature { background: var(--off-white); }
   .feature h3 { font-size: 0.98rem; margin-bottom: 7px; }
   .feature p { font-size: 0.89rem; color: var(--muted); }
+  .feature code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85em; background: rgba(11,123,181,0.08);
+    padding: 1px 5px; border-radius: 4px; color: var(--azure);
+  }
+  .feature kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8em;
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+  }
 
   /* ── Architecture diagram ────────────────────────────────────────────── */
   .diagram-scroll { overflow-x: auto; padding-bottom: 8px; }
@@ -249,17 +259,23 @@
 
     <p class="tagline">
       A self-hosted player for 25 Ibiza and European dance stations, with live track
-      identification, album art, persistent play history, and one-click saving to Spotify.
+      identification, album art, persistent play history, and saving to Spotify — Liked Songs
+      or any of your playlists.
     </p>
     <p class="subline">
-      Track names come from each station's own broadcast metadata where it exists, and from
-      audio fingerprinting where it doesn't — no paid recognition API in either path.
+      Track names come from each station's own broadcast metadata where it exists, then from
+      the broadcaster's published playlist, and from audio fingerprinting only as a last
+      resort — no paid recognition API on any path.
     </p>
 
     <div class="cta-row">
-      <a class="btn btn-primary" href="https://github.com/kureka77/radio-to-playlist">
-        <svg viewBox="0 0 24 24"><path d="m23.6004 9.5927-.0337-.0862L20.3.9814a.851.851 0 0 0-.3362-.405.8748.8748 0 0 0-.9997.0539.8748.8748 0 0 0-.29.4399l-2.2055 6.748H7.5375l-2.2057-6.748a.8573.8573 0 0 0-.29-.4412.8748.8748 0 0 0-.9997-.0537.8585.8585 0 0 0-.3362.4049L.4332 9.5015l-.0325.0862a6.0657 6.0657 0 0 0 2.0119 7.0105l.0113.0087.03.0213 4.976 3.7264 2.462 1.8633 1.4995 1.1321a1.0085 1.0085 0 0 0 1.2197 0l1.4995-1.1321 2.4619-1.8633 5.006-3.7489.0125-.01a6.0682 6.0682 0 0 0 2.0094-7.003z"/></svg>
-        View on GitLab
+      <a class="btn btn-primary" href="https://radio.kureka.uk">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        Listen live
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/kureka77/radio-to-playlist">
+        <svg viewBox="0 0 24 24"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.1 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>
+        View on GitHub
       </a>
       <a class="btn btn-ghost" href="#how">How it works</a>
       <a class="btn btn-ghost" href="#run">Run it yourself</a>
@@ -270,9 +286,10 @@
       <span class="pill">async SQLAlchemy</span>
       <span class="pill">PostgreSQL</span>
       <span class="pill">Docker</span>
-      <span class="pill">nginx</span>
+      <span class="pill">Caddy + nginx</span>
       <span class="pill">Vanilla JS — no build step</span>
-      <span class="pill">64 tests, two database engines</span>
+      <span class="pill">~400 tests, two database engines</span>
+      <span class="pill">OpenTelemetry</span>
       <span class="pill">MIT</span>
     </div>
   </div>
@@ -282,11 +299,12 @@
 <section id="how" class="alt">
   <div class="wrap">
     <p class="mono-label">How track identification works</p>
-    <h2>Two sources, tried cheapest first</h2>
+    <h2>Three sources, tried cheapest first</h2>
     <p class="lede">
       Most web radio players show you the station name and stop there. The interesting problem
       is that broadcasters are wildly inconsistent about what they announce — so this uses a
-      cascade rather than a single method.
+      cascade rather than a single method. Each step runs only if the one before it produced
+      no title.
     </p>
 
     <div class="cascade">
@@ -301,18 +319,33 @@
         </p>
         <p class="cost">
           <b>Cost:</b> one HTTP read, milliseconds · <b>Cached:</b> 15s per station ·
-          <b>Accuracy:</b> exact — it's the broadcaster's own announcement
+          <b>Accuracy:</b> exact — the broadcaster's own announcement
+        </p>
+      </div>
+
+      <div class="step second">
+        <div class="step-num">2</div>
+        <h3>The broadcaster's playlist</h3>
+        <p>
+          Some stations send a useless title — Sunshine Live's is permanently its own name — but
+          publish what's on air on their website. One JSON request reads it. It's still the
+          broadcaster's own data, and it comes with real cover art. The endpoint is
+          undocumented, so any failure falls through to step 3.
+        </p>
+        <p class="cost">
+          <b>Cost:</b> one JSON GET · <b>Cached:</b> 15s ·
+          <b>Accuracy:</b> exact, with artwork
         </p>
       </div>
 
       <div class="step fallback">
-        <div class="step-num">2</div>
+        <div class="step-num">3</div>
         <h3>Shazam fingerprinting</h3>
         <p>
-          Only reached when step 1 returns nothing usable — some stations send an empty title,
-          their own station name, or a raw JSON blob. The backend then captures ~10 seconds of
-          live audio and identifies it via <a href="https://github.com/BayernMuller/vibra">vibra</a>,
-          a C++ client for Shazam's fingerprint endpoint.
+          The last resort, for stations that send an empty title, their own name, or a raw JSON
+          blob. The backend captures ~10 seconds of live audio and identifies it via
+          <a href="https://github.com/BayernMuller/vibra">vibra</a>, a C++ client for Shazam's
+          fingerprint endpoint.
         </p>
         <p class="cost">
           <b>Cost:</b> ~10–15s round trip · <b>Cached:</b> 45s, negative results included ·
@@ -323,10 +356,10 @@
 
     <div class="note">
       <strong>Anything identified by fingerprinting is labelled "via Shazam" in the UI.</strong>
-      A match from a ten-second sample is a guess; the broadcaster's own metadata is not. Showing
-      the difference is more useful than pretending both are equally certain — and negative
-      results are cached too, so a station that simply doesn't match well isn't re-fingerprinted
-      on every poll.
+      A match from a ten-second sample is a guess; the broadcaster's own data is not, and the
+      difference is worth showing. Negative results are cached too, so a station that doesn't
+      match well isn't re-fingerprinted on every poll — and the <strong>Name this track</strong>
+      button skips that cache when you want an answer now.
     </div>
   </div>
 </section>
@@ -338,7 +371,8 @@
     <h2>What it looks like running</h2>
     <p class="lede">
       No framework and no build step — the entire frontend is one HTML file with inline JS,
-      served straight off disk by nginx.
+      served straight off disk by nginx. On a phone the side rails fold away and the channel
+      list moves below the player.
     </p>
 
     <div class="shots">
@@ -362,8 +396,65 @@
   </div>
 </section>
 
-<!-- ── Architecture ──────────────────────────────────────────────────────── -->
+<!-- ── What it does ──────────────────────────────────────────────────────── -->
 <section class="alt">
+  <div class="wrap">
+    <p class="mono-label">What it does</p>
+    <h2>From "what's this track?" to your playlist</h2>
+    <p class="lede">
+      Everything a listener touches, in one screen.
+    </p>
+
+    <div class="features">
+      <div class="feature">
+        <h3>25 stations, grouped by genre</h3>
+        <p>
+          House, techno, chillout and lounge from Ibiza, Germany and Italy, plus HLS reference
+          stations. Each station suggests similar ones from what listeners actually play next.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Save to Spotify</h3>
+        <p>
+          Sign in once, then save the playing track to Liked Songs, to any of your playlists,
+          or to a new one made on the spot. Your choice is remembered for next time.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Knows what you already have</h3>
+        <p>
+          An <strong>In your library</strong> badge appears when the playing track is already
+          saved in your Spotify, so you don't add it twice.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Name this track</h3>
+        <p>
+          When the broadcaster says nothing useful, one click fingerprints the stream right now
+          instead of waiting for the cache to expire.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Live stream stats</h3>
+        <p>
+          Format, bitrate, sample rate, listeners and time on air, read from each stream's own
+          headers and Icecast status — never guessed.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Keyboard first</h3>
+        <p>
+          <kbd>Space</kbd> plays and pauses, <kbd>←</kbd> <kbd>→</kbd> change station, and
+          <kbd>?</kbd> shows the shortcuts. Every identified track is kept in a play history
+          that survives restarts.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Architecture ──────────────────────────────────────────────────────── -->
+<section>
   <div class="wrap">
     <p class="mono-label">Architecture</p>
     <h2>Where the work happens</h2>
@@ -374,50 +465,9 @@
     </p>
 
     <div class="diagram-scroll">
-      <svg class="diagram" viewBox="0 0 900 392" role="img" aria-labelledby="dtitle ddesc">
+      <svg class="diagram" viewBox="0 0 900 470" role="img" aria-labelledby="dtitle ddesc">
         <title id="dtitle">Afterhours Éxitos request flow</title>
-        <desc id="ddesc">The browser loads the page from nginx and requests now-playing data, which nginx proxies to FastAPI. FastAPI reads ICY metadata from radio stations, falls back to Shazam only when that is empty, queries Spotify for cover art, and persists tracks to PostgreSQL. Audio streams from the stations directly to the browser, bypassing the server.</desc>
-
-        <!-- Browser -->
-        <rect class="d-box-accent" x="16" y="150" width="120" height="52" rx="9" />
-        <text class="d-label" x="76" y="172" text-anchor="middle">Browser</text>
-        <text class="d-sub"   x="76" y="187" text-anchor="middle">vanilla JS</text>
-
-        <!-- Docker group -->
-        <rect class="d-group" x="196" y="28" width="266" height="316" rx="11" />
-        <text class="d-group-label" x="210" y="48">DOCKER — PROD STACK</text>
-
-        <rect class="d-box" x="222" y="150" width="98" height="52" rx="9" />
-        <text class="d-label" x="271" y="172" text-anchor="middle">nginx</text>
-        <text class="d-sub"   x="271" y="187" text-anchor="middle">:80 · gzip · cache</text>
-
-        <rect class="d-box" x="348" y="150" width="98" height="52" rx="9" />
-        <text class="d-label" x="397" y="172" text-anchor="middle">FastAPI</text>
-        <text class="d-sub"   x="397" y="187" text-anchor="middle">:8000 · async</text>
-
-        <rect class="d-box" x="348" y="268" width="98" height="52" rx="9" />
-        <text class="d-label" x="397" y="290" text-anchor="middle">PostgreSQL</text>
-        <text class="d-sub"   x="397" y="305" text-anchor="middle">play history</text>
-
-        <rect class="d-box" x="222" y="62" width="98" height="46" rx="9" />
-        <text class="d-label" x="271" y="81" text-anchor="middle">static/</text>
-        <text class="d-sub"   x="271" y="95" text-anchor="middle">HTML · CSS · WebP</text>
-
-        <!-- External group -->
-        <rect class="d-group" x="560" y="28" width="322" height="316" rx="11" />
-        <text class="d-group-label" x="574" y="48">EXTERNAL</text>
-
-        <rect class="d-box" x="586" y="62" width="128" height="52" rx="9" />
-        <text class="d-label" x="650" y="84" text-anchor="middle">Radio stations</text>
-        <text class="d-sub"   x="650" y="99" text-anchor="middle">ICY / Icecast</text>
-
-        <rect class="d-box" x="586" y="150" width="128" height="52" rx="9" />
-        <text class="d-label" x="650" y="172" text-anchor="middle">Shazam</text>
-        <text class="d-sub"   x="650" y="187" text-anchor="middle">via vibra</text>
-
-        <rect class="d-box" x="586" y="238" width="128" height="52" rx="9" />
-        <text class="d-label" x="650" y="260" text-anchor="middle">Spotify API</text>
-        <text class="d-sub"   x="650" y="275" text-anchor="middle">art · save track</text>
+        <desc id="ddesc">The browser reaches Caddy over HTTPS on a DigitalOcean Droplet. Caddy passes requests to nginx, which serves static files and proxies the API to FastAPI. FastAPI reads ICY metadata from the radio stations, asks the broadcaster's playlist API if that is empty, falls back to Shazam as a last resort, uses Spotify for cover art and saving tracks, sends events to PostHog, and stores play history and Spotify sessions in PostgreSQL. A Hermes agent on a Raspberry Pi runs read-only health checks against the site. Audio streams from the stations directly to the browser, bypassing the server.</desc>
 
         <defs>
           <marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
@@ -431,51 +481,124 @@
           </marker>
         </defs>
 
-        <!-- browser -> nginx -->
-        <path class="d-line" d="M136,168 L216,168" marker-end="url(#ah)" />
-        <text class="d-edge" x="176" y="161" text-anchor="middle">GET /api/…</text>
+        <!-- Hermes uptime checks, from outside the hosting provider -->
+        <rect class="d-box" x="16" y="62" width="120" height="52" rx="9" />
+        <text class="d-label" x="76" y="84" text-anchor="middle">Hermes</text>
+        <text class="d-sub"   x="76" y="99" text-anchor="middle">Raspberry Pi · uptime</text>
+
+        <!-- Browser -->
+        <rect class="d-box-accent" x="16" y="170" width="120" height="52" rx="9" />
+        <text class="d-label" x="76" y="192" text-anchor="middle">Browser</text>
+        <text class="d-sub"   x="76" y="207" text-anchor="middle">vanilla JS player</text>
+
+        <!-- Droplet group -->
+        <rect class="d-group" x="160" y="28" width="350" height="352" rx="11" />
+        <text class="d-group-label" x="174" y="48">DROPLET · LONDON · DOCKER COMPOSE</text>
+
+        <rect class="d-box" x="176" y="170" width="84" height="52" rx="9" />
+        <text class="d-label" x="218" y="192" text-anchor="middle">Caddy</text>
+        <text class="d-sub"   x="218" y="207" text-anchor="middle">:443 · auto-TLS</text>
+
+        <rect class="d-box" x="280" y="170" width="84" height="52" rx="9" />
+        <text class="d-label" x="322" y="192" text-anchor="middle">nginx</text>
+        <text class="d-sub"   x="322" y="207" text-anchor="middle">:80 · gzip · cache</text>
+
+        <rect class="d-box" x="280" y="70" width="84" height="46" rx="9" />
+        <text class="d-label" x="322" y="89" text-anchor="middle">static/</text>
+        <text class="d-sub"   x="322" y="103" text-anchor="middle">HTML · CSS · JS</text>
+
+        <rect class="d-box" x="386" y="170" width="108" height="52" rx="9" />
+        <text class="d-label" x="440" y="192" text-anchor="middle">FastAPI</text>
+        <text class="d-sub"   x="440" y="207" text-anchor="middle">:8000 · async</text>
+
+        <rect class="d-box" x="386" y="298" width="108" height="52" rx="9" />
+        <text class="d-label" x="440" y="320" text-anchor="middle">PostgreSQL 16</text>
+        <text class="d-sub"   x="440" y="335" text-anchor="middle">history · sessions</text>
+
+        <!-- External group -->
+        <rect class="d-group" x="616" y="28" width="268" height="376" rx="11" />
+        <text class="d-group-label" x="630" y="48">THIRD-PARTY SERVICES</text>
+
+        <rect class="d-box" x="640" y="58" width="150" height="46" rx="9" />
+        <text class="d-label" x="715" y="77" text-anchor="middle">Radio stations</text>
+        <text class="d-sub"   x="715" y="92" text-anchor="middle">Icecast · SHOUTcast · HLS</text>
+
+        <rect class="d-box" x="640" y="130" width="150" height="46" rx="9" />
+        <text class="d-label" x="715" y="149" text-anchor="middle">Broadcaster playlist</text>
+        <text class="d-sub"   x="715" y="164" text-anchor="middle">sunshine-live.de</text>
+
+        <rect class="d-box" x="640" y="202" width="150" height="46" rx="9" />
+        <text class="d-label" x="715" y="221" text-anchor="middle">Shazam</text>
+        <text class="d-sub"   x="715" y="236" text-anchor="middle">via vibra</text>
+
+        <rect class="d-box" x="640" y="274" width="150" height="46" rx="9" />
+        <text class="d-label" x="715" y="293" text-anchor="middle">Spotify Web API</text>
+        <text class="d-sub"   x="715" y="308" text-anchor="middle">art · library · playlists</text>
+
+        <rect class="d-box" x="640" y="346" width="150" height="46" rx="9" />
+        <text class="d-label" x="715" y="365" text-anchor="middle">PostHog EU</text>
+        <text class="d-sub"   x="715" y="380" text-anchor="middle">cookieless analytics</text>
+
+        <!-- hermes -> caddy (dashed: periodic, read-only) -->
+        <path class="d-line-dash" d="M136,88 C180,88 210,120 214,164" marker-end="url(#ahd)" />
+        <text class="d-edge" x="150" y="130" text-anchor="start">health checks</text>
+
+        <!-- browser -> caddy -->
+        <path class="d-line" d="M136,196 L170,196" marker-end="url(#ah)" />
+        <text class="d-edge" x="153" y="189" text-anchor="middle">HTTPS</text>
+
+        <!-- caddy -> nginx -->
+        <path class="d-line" d="M260,196 L274,196" marker-end="url(#ah)" />
 
         <!-- nginx -> static -->
-        <path class="d-line" d="M271,150 L271,114" marker-end="url(#ah)" />
+        <path class="d-line" d="M322,170 L322,122" marker-end="url(#ah)" />
 
         <!-- nginx -> fastapi -->
-        <path class="d-line" d="M320,176 L342,176" marker-end="url(#ah)" />
-        <text class="d-edge" x="331" y="196" text-anchor="middle">proxy</text>
+        <path class="d-line" d="M364,196 L380,196" marker-end="url(#ah)" />
+        <text class="d-edge" x="372" y="240" text-anchor="middle">/api/*</text>
 
         <!-- fastapi -> postgres -->
-        <path class="d-line" d="M397,202 L397,262" marker-end="url(#ah)" />
-        <text class="d-edge" x="404" y="236" text-anchor="start">asyncpg</text>
+        <path class="d-line" d="M440,222 L440,292" marker-end="url(#ah)" />
+        <text class="d-edge" x="447" y="262" text-anchor="start">asyncpg</text>
 
-        <!-- fastapi -> stations -->
-        <path class="d-line" d="M446,162 C510,152 520,100 580,92" marker-end="url(#ah)" />
-        <text class="d-edge" x="516" y="120" text-anchor="middle">Icy-MetaData: 1</text>
+        <!-- fastapi -> the five services; labels sit just above each arrowhead -->
+        <path class="d-line"      d="M494,178 C535,178 525,81 566,81 L634,81"   marker-end="url(#ah)" />
+        <text class="d-edge" x="630" y="74" text-anchor="end">1 · ICY read</text>
 
-        <!-- fastapi -> shazam (dashed, conditional) -->
-        <path class="d-line-dash" d="M446,176 L580,176" marker-end="url(#ahd)" />
-        <text class="d-edge" x="513" y="169" text-anchor="middle">only if ICY empty</text>
+        <path class="d-line-dash" d="M494,188 C535,188 525,153 566,153 L634,153" marker-end="url(#ahd)" />
+        <text class="d-edge" x="630" y="146" text-anchor="end">2 · if ICY empty</text>
 
-        <!-- fastapi -> spotify (dashed) -->
-        <path class="d-line-dash" d="M446,192 C510,204 520,254 580,262" marker-end="url(#ahd)" />
-        <text class="d-edge" x="516" y="236" text-anchor="middle">cover art</text>
+        <path class="d-line-dash" d="M494,198 C535,198 525,225 566,225 L634,225" marker-end="url(#ahd)" />
+        <text class="d-edge" x="630" y="218" text-anchor="end">3 · last resort</text>
+
+        <path class="d-line-dash" d="M494,208 C535,208 525,297 566,297 L634,297" marker-end="url(#ahd)" />
+        <text class="d-edge" x="630" y="290" text-anchor="end">art · save</text>
+
+        <path class="d-line-dash" d="M494,216 C535,216 525,369 566,369 L634,369" marker-end="url(#ahd)" />
+        <text class="d-edge" x="630" y="362" text-anchor="end">events · logs</text>
 
         <!-- Audio path: station -> browser, bypassing the server entirely.
              Routed below both group boxes so it never crosses an API edge, and
              tinted turquoise because it is a different kind of flow from the
-             grey request/response arrows above. -->
-        <path class="d-audio" d="M714,88 L830,88 L830,368 L76,368 L76,208" marker-end="url(#ah-audio)" />
-        <text class="d-edge-audio" x="453" y="361" text-anchor="middle">audio streams straight to the browser — never through the server</text>
+             grey request/response arrows. -->
+        <path class="d-audio" d="M790,81 L866,81 L866,440 L76,440 L76,228" marker-end="url(#ah-audio)" />
+        <text class="d-edge-audio" x="471" y="433" text-anchor="middle">audio streams straight to the browser — never through the server</text>
       </svg>
     </div>
+    <p class="lede" style="margin:14px 0 0; font-size:0.88rem;">
+      Solid arrows run on every request or poll; dashed ones are conditional or periodic.
+    </p>
   </div>
 </section>
 
-<!-- ── Features ──────────────────────────────────────────────────────────── -->
-<section>
+<!-- ── Details ───────────────────────────────────────────────────────────── -->
+<section class="alt">
   <div class="wrap">
     <p class="mono-label">Details worth knowing</p>
     <h2>Built against real streams, not assumptions</h2>
     <p class="lede">
-      Most of what follows exists because a live station behaved differently from the spec.
+      Most of what follows exists because a live station, or a live API, behaved differently
+      from the spec.
     </p>
 
     <div class="features">
@@ -526,19 +649,42 @@
           rather than a plausible wrong number.
         </p>
       </div>
+      <div class="feature">
+        <h3>Popups must open inside the click</h3>
+        <p>
+          Browsers block a sign-in window opened after an awaited request. So the page asks once
+          on load whether you're signed in, and with which Spotify permissions, and the click
+          opens the right window straight away.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Wider permissions, no lost sign-ins</h3>
+        <p>
+          Playlists need more Spotify permissions than Liked Songs did. Older sign-ins keep
+          working for Liked Songs, and only get an <strong>Enable playlists</strong> prompt when
+          they reach for a playlist.
+        </p>
+      </div>
+      <div class="feature">
+        <h3>Listening time survives the tab closing</h3>
+        <p>
+          A listen is reported when it ends — including when the tab closes, using
+          <code>sendBeacon</code>, which outlives the page. Analytics are cookieless, so there is
+          no consent banner.
+        </p>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- ── Run it ────────────────────────────────────────────────────────────── -->
-<section id="run" class="alt">
+<section id="run">
   <div class="wrap">
     <p class="mono-label">Run it yourself</p>
     <h2>Two commands</h2>
     <p class="lede">
       Playback, track identification and history need no configuration at all. The Spotify
-      variables are optional and only affect the save button and cover art for
-      metadata-sourced tracks.
+      variables are optional and only affect saving and cover art for metadata-sourced tracks.
     </p>
 
 <pre><span class="c"># dev — hot reload, SQLite, http://localhost:8000</span>
@@ -550,11 +696,11 @@ cd radio-to-playlist
 <span class="p">make prod</span></pre>
 
     <div class="note">
-      <strong>There's no hosted demo, and that's deliberate.</strong> The recognition pipeline is
-      the point of the project, and it can't run in a browser: reading ICY metadata cross-origin
-      is blocked by CORS, fingerprinting needs a native binary, and the Spotify integration holds
-      credentials that must never reach a client. A static demo would be the shell without the
-      substance — so it runs on your own machine instead.
+      <strong>Or just listen at <a href="https://radio.kureka.uk">radio.kureka.uk</a>.</strong>
+      It runs on a DigitalOcean Droplet in London behind Caddy. Saving to Spotify there works
+      only for accounts on the app's allowlist, because Spotify keeps new apps in Development
+      Mode with at most five users. Your own copy uses your own Spotify app, so it has no such
+      limit for you.
     </div>
 
     <h2 style="margin-top:52px; font-size:1.28rem;">Stack</h2>
@@ -563,12 +709,17 @@ cd radio-to-playlist
         <tr><th>Layer</th><th>Choice</th></tr>
       </thead>
       <tbody>
-        <tr><td>Backend</td><td>Python 3.12, FastAPI, Uvicorn</td></tr>
+        <tr><td>Backend</td><td>Python 3.14, FastAPI, Uvicorn, httpx</td></tr>
         <tr><td>Database</td><td>PostgreSQL 16 in prod, SQLite locally — async SQLAlchemy over asyncpg / aiosqlite</td></tr>
-        <tr><td>Reverse proxy</td><td>nginx — static files from disk, gzip, long-lived image caching</td></tr>
-        <tr><td>Recognition</td><td>ICY in-band metadata over httpx, with vibra/Shazam as fallback</td></tr>
-        <tr><td>Frontend</td><td>Vanilla HTML, CSS and JS — no framework, no bundler</td></tr>
-        <tr><td>Tests</td><td>pytest + pytest-asyncio, Vitest — 64 backend tests across two engines</td></tr>
+        <tr><td>Edge</td><td>Caddy 2 for HTTPS, then nginx — static files from disk, gzip, long-lived image caching</td></tr>
+        <tr><td>Recognition</td><td>ICY metadata → broadcaster playlist → vibra/Shazam, cheapest first</td></tr>
+        <tr><td>Frontend</td><td>Vanilla HTML, CSS and JS — no framework, no bundler; hls.js for HLS stations</td></tr>
+        <tr><td>Integrations</td><td>Spotify Web API — OAuth sign-in, Liked Songs, playlists, library check</td></tr>
+        <tr><td>Analytics</td><td>PostHog EU, cookieless</td></tr>
+        <tr><td>Observability</td><td>OpenTelemetry and Prometheus metrics; Jaeger and Grafana run locally only</td></tr>
+        <tr><td>Uptime</td><td>Hermes agent on a Raspberry Pi, checking from outside the hosting provider</td></tr>
+        <tr><td>Tests</td><td>pytest + pytest-asyncio and Vitest — about 400 tests, backend run on both engines</td></tr>
+        <tr><td>CI</td><td>SAST, dependency audits, gitleaks, Trivy and SonarQube on every merge request</td></tr>
       </tbody>
     </table>
   </div>
@@ -576,8 +727,9 @@ cd radio-to-playlist
 
 <footer>
   <div class="wrap foot-row">
-    <span>MIT licensed · built as a personal project</span>
+    <span>MIT licensed · designed and built by Adrian Kurek</span>
     <span>
+      <a href="https://radio.kureka.uk">Listen live</a> ·
       <a href="https://github.com/kureka77/radio-to-playlist">Source on GitHub</a>
     </span>
   </div>
