@@ -1,0 +1,20 @@
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+sqlalchemy[asyncio]
+aiosqlite
+asyncpg
+posthog
+pydantic-settings
+# Pinned: newer opentelemetry-sdk removed LoggingHandler from sdk._logs, which
+# posthog_logs.py imports, so an unpinned fresh build crashes at startup (KAN-16).
+# The three packages release in lockstep; lift the pin together after migrating.
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp==1.45.2
+prometheus_client
+# Shazam-recognition fallback (main.py falls back to this only when a
+# station's ICY metadata gives nothing usable). Pinned to a commit for
+# reproducible builds — no PyPI release exists for this project.
+vibra @ git+https://github.com/BayernMuller/vibra.git@cc75d0abb86517891648aa7208f426672d9dd59d

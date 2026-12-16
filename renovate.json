@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Replaces .github/dependabot.yml: weekly grouped pip and npm updates, monthly CI-image and Dockerfile updates, at most 5 open MRs.",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/London",
+  "prConcurrentLimit": 5,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  },
+  "packageRules": [
+    {
+      "description": "One MR per week for all Python dependencies, as Dependabot's python-deps group did.",
+      "matchManagers": ["pip_requirements"],
+      "groupName": "python-deps",
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "One MR per week for all JavaScript dependencies, as Dependabot's js-deps group did.",
+      "matchManagers": ["npm"],
+      "groupName": "js-deps",
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "CI images (.gitlab-ci.yml) take the place of Dependabot's github-actions ecosystem; reviewed monthly.",
+      "matchManagers": ["gitlabci", "gitlabci-include"],
+      "groupName": "ci-images",
+      "schedule": ["before 6am on the first day of the month"]
+    },
+    {
+      "description": "Base image in the Dockerfile, monthly as before.",
+      "matchManagers": ["dockerfile"],
+      "groupName": "docker",
+      "schedule": ["before 6am on the first day of the month"]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+app.db
+.env
+.DS_Store
+node_modules/
+.git/
+.gitlab-ci.yml
+renovate.json
+.pytest_cache/
+.coverage
+coverage/
+.claude/
+# other sessions' git worktrees: a full second checkout that would bloat the context and the image
+worktrees/
+# basic-auth hashes: nginx reads them from its own mount, the app image has no use for them

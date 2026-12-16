@@ -1,0 +1,39 @@
+# Production override: adds Caddy for TLS termination in front of nginx.
+#
+# Usage (on the Droplet):
+#   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d db prod nginx caddy
+#
+# Or via the Makefile target:
+#   make prod-tls
+#
+# Observability/dev services are profile-gated in docker-compose.yml and are NOT started here.
+#
+# Requires:
+#   - DOMAIN env var set (e.g., DOMAIN=radio.kureka.uk)
+#   - DNS A record pointing the domain to the Droplet's public IP
+#   - Ports 80 and 443 open on the firewall (Caddy needs 80 for ACME challenges)
+
+services:
+  # Override nginx: remove public port binding (Caddy handles external traffic)
+  nginx:
+    ports: !reset []
+
+  # Caddy: TLS termination + automatic Let's Encrypt certs
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"    # ACME HTTP-01 challenge + redirect to HTTPS
+      - "443:443"  # HTTPS
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # cert storage (persisted across restarts)
+      - caddy_config:/config  # Caddy runtime config
+    environment:
+      - DOMAIN=${DOMAIN:?DOMAIN env var required}
+    depends_on:
+      - nginx
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,1286 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  /* ── Console palette: deep Mediterranean sea glass (KAN-15, revised) ──
+     Replaces KAN-11's near-black studio theme on purpose.
+     Sampled sea from the original Favignana hero photo (since replaced by hero-cove): #0896b3 (lower quartile of cyan-blue water pixels, hue 170-215deg,
+     sat > 0.25) and #04c2c9 (median, the shallow turquoise). Panel tint #072c3a is the deep-water end of that
+     hue (alpha .30 over a brightness(.5) backdrop, see --bg-panel); it replaces the first sea-green #102a1c at equal or better contrast.
+     Why dark glass, not the first cut's light mint (rgba(225,234,225,.88)): the photo holds both near-black
+     rock and near-white sky, so ANY tint needs alpha ~.75 for AA. At that alpha a light tint washes the photo
+     out to flat mint; a dark tint keeps its colour showing through.
+     Contrast method: WCAG ratio against the panel composited over the 20px-BLURRED photo under each panel's
+     rect at 1440x900 (backdrop-filter blur averages locally, so the blurred image IS what text sits on; the
+     first cut used the single darkest raw pixel, which over-forced the alpha). Worst case is the bright sky. */
+  --bg-console:    rgba(8,150,179,0.28);    /* sampled sea wash: hover/pressed state stacked on a panel */
+  /* .30, not .74: the backdrop-filter's brightness(.5) now does the darkening by dimming the photo itself,
+     so the tint only adds a sea cast. Painting the darkness on top as tint is what made the glass look grey.
+     Worst case for --text-muted with brightness(.5) + .30 tint over the 8px-blurred photo: 4.6:1. */
+  --bg-panel:      rgba(7,44,58,0.30);
+  --bg-panel-solid:rgba(7,44,58,0.86);      /* @supports fallback: no blur, so sharper photo detail: more opaque */
+  --bg-panel-alt:  rgba(8,150,179,0.18);    /* sampled sea layered on a panel for nested surfaces */
+  --border:        rgba(150,210,222,0.35);  /* thin divider; translucent so it reads as glass edge */
+  --border-light:  rgba(150,210,222,0.5);
+  --logo-card-bg:  #f4f7f4;   /* light card: transparent dark logos sit on it; light-artwork logos opt into .on-dark */
+
+  /* Accent / live states: light/bright so they read on the dark glass */
+  --accent:        #66e6d8;   /* shallow-water turquoise, lifted to 4.8:1 on the sea glass */
+  --accent-dim:    rgba(102,230,216,0.16);
+  --on-air:        #ff6b75;   /* red ON AIR indicator, lifted for a dark surface */
+  --meter-green:   #4ade80;
+  --meter-amber:   #fbbf24;
+
+  /* Text: light on dark glass. Worst-case ratios over the blurred sky at alpha .74. */
+  --text-primary:  #eef6f8;   /* 6.6:1 (image-wide blurred worst case) */
+  --text-secondary:#d0e4e8;   /* 5.5:1 */
+  --text-muted:    #bfd8de;   /* 4.9:1 */
+  --text-label:    #bfd8de;   /* 4.9:1 */
+  --text-warm:     #e8d5a3;   /* deck artist / heard-by line: sand reads on dark again */
+
+  /* Legacy tokens (kept for any code reading them) */
+  --turquoise:     var(--accent);
+  --sand:          #e8d5a3;
+  --deep:          #0a2840;
+  --charcoal:      #1c1c1e;
+}
+
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: "Open Sans", -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: #0896b3; /* pre-load fill shown before the photo decodes; tokens are translucent so body needs an opaque colour */
+}
+body::before {
+  content: "";
+  position: fixed; inset: 0;  /* fixed to the viewport so it never scrolls away; body scrolls on mobile */
+  z-index: -1;                /* behind all panels; works only while body/.console create no stacking context */
+  background: url('/static/hero-cove.jpg') center/cover no-repeat; /* fallback for browsers without the set syntax */
+  background: image-set(
+    url('/static/hero-cove.webp') type('image/webp'),
+    url('/static/hero-cove.jpg')  type('image/jpeg')
+  ) center/cover no-repeat;
+  transform: scale(1.04);
+  transition: transform 8s ease;
+  pointer-events: none;       /* decorative layer must never intercept clicks */
+}
+/* Slow Ken Burns drift once the photo has loaded. Keyframes start at the same
+   scale(1.04) as the pre-load state so there's no jump when it kicks in. */
+body.bg-loaded::before { animation: bg-kenburns 45s ease-in-out infinite alternate; }
+@keyframes bg-kenburns {
+  from { transform: scale(1.04) translate(0, 0); }
+  to   { transform: scale(1.12) translate(-2%, -1.5%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { transition: none; }
+  body.bg-loaded::before { animation: none; transform: scale(1); }
+}
+
+.console-top, .console-left, .console-right,
+.deck-tile, .deck-transport, .deck-track, .keyboard-hint {
+  -webkit-backdrop-filter: blur(8px) brightness(0.5) saturate(180%);  /* Safari < 18 only supports the prefixed form */
+  backdrop-filter: blur(8px) brightness(0.5) saturate(180%);          /* brightness is load-bearing for AA (see --bg-panel); light 8px blur keeps rock/sea texture visible; saturate keeps it colourful, not grey */
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Override the token, not each panel's background: a selector-level override here would lose
+     to the later base rules (same specificity, earlier in source), so the fallback never applied. */
+  :root { --bg-panel: var(--bg-panel-solid); }  /* no blur, so photo detail is sharper: go more opaque */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONSOLE GRID — full viewport, no page scroll on desktop
+   ═══════════════════════════════════════════════════════════════════════════ */
+.console {
+  display: grid;
+  grid-template-columns: 220px 1fr 260px;
+  grid-template-rows: 52px 1fr auto;  /* auto: footer row is only as tall as its one line of text */
+  grid-template-areas:
+    "top   top   top"
+    "left  deck  right"
+    "foot  foot  foot";
+  height: 100vh;
+  min-height: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FOOTER — maker credit, deliberately quiet
+   ═══════════════════════════════════════════════════════════════════════════ */
+.console-foot {
+  grid-area: foot;
+  padding: 6px 20px;
+  text-align: center;
+  font-family: "Montserrat", sans-serif;
+  font-size: 9px;                        /* small and secondary, but still legible on phones */
+  letter-spacing: 0.04em;
+  color: var(--text-muted);              /* 4.9:1 worst case on the panel tint: passes AA for small text */
+  background: var(--bg-panel);
+  -webkit-backdrop-filter: blur(8px) brightness(0.5) saturate(180%);  /* same glass as the other panels so the muted text keeps its contrast */
+  backdrop-filter: blur(8px) brightness(0.5) saturate(180%);
+  border-top: 1px solid var(--border);
+}
+.console-foot .foot-part { white-space: nowrap; }  /* narrow screens wrap at the "·", never mid-name */
+.console-foot strong { color: var(--text-secondary); font-weight: 600; }  /* name a step brighter than the rest of the line */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TOP BAR
+   ═══════════════════════════════════════════════════════════════════════════ */
+.console-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.nav-logo {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--accent-dim);
+}
+/* ElevenLabs wordmark image replaces the old text title; height drives size, width follows the aspect ratio */
+.nav-wordmark {
+  display: block;
+  height: 36px;
+  width: auto;
+}
+
+.top-center {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.on-air-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,107,117,0.12);  /* --on-air tint; the old dark-red tint vanished on dark glass */
+  border: 1px solid rgba(255,107,117,0.6);
+  color: var(--on-air);
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+.on-air-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--on-air);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; }
+  50%     { opacity: 0.3; }
+}
+.top-station {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.top-listeners {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.top-listeners svg {
+  width: 14px; height: 14px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.top-clock {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LEFT RAIL — station list
+   ═══════════════════════════════════════════════════════════════════════════ */
+.console-left {
+  grid-area: left;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panel-header {
+  flex-shrink: 0;
+  padding: 12px 16px 8px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Station list ── */
+.station-rail {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-light) transparent;
+}
+.station-rail::-webkit-scrollbar { width: 6px; }
+.station-rail::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+.rail-genre-label {
+  padding: 10px 16px 4px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.station-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 16px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.station-row:hover { background: var(--bg-panel-alt); color: var(--text-primary); }
+.station-row.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.station-row-logo,
+.station-row-logo-placeholder {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--logo-card-bg);
+  /* Ring gives opaque dark tiles an edge no background can; a spread shadow (not a border) doesn't shift layout */
+  box-shadow: 0 0 0 1px var(--border-light);
+}
+/* Flagged logos are transparent wordmarks: contain (not cover) so wide ones aren't cropped */
+.station-row-logo.on-dark,
+.station-row-logo.on-light { object-fit: contain; padding: 2px; }
+.station-row-logo.on-dark  { background: #1a1d21; }  /* light/lime logos need a dark card on the light theme */
+/* Dark artwork on alpha needs a light card; the default card is already light, so .on-light only forces pure white */
+.station-row-logo.on-light { background: #ffffff; }  /* pure white for dark artwork; the default card is already light */
+.station-row-logo-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.station-row-logo-placeholder svg {
+  width: 16px; height: 16px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+.station-row.active .station-row-logo-placeholder svg { stroke: var(--accent); }
+
+.station-row-name {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DECK TILES — carousel/equalizer tile + cover-art tile, side by side
+   ═══════════════════════════════════════════════════════════════════════════ */
+.deck-tiles {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+}
+.deck-tile {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+/* No padding/border override here: both .deck-tile elements must keep an
+   identical box model (padding: 0, 1px border) so their shared flex: 1 with
+   flex-basis: 0 splits the row exactly in half — any difference in padding or
+   border becomes an additive floor each tile keeps before that 50/50 split,
+   which is what caused the two tiles to render at different widths. Visual
+   padding for the cover art instead lives on .deck-tile-cover-inner below. */
+.deck-tile-cover {
+  align-items: stretch;
+  justify-content: stretch;
+}
+.deck-tile-cover-inner {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* ── Carousel container (now inside the deck's left tile) ── */
+.carousel-container {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Viewport with snap scrolling */
+.carousel-viewport {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  height: 100%;
+}
+.carousel-viewport::-webkit-scrollbar { display: none; }
+
+/* Each slide */
+.carousel-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 12px;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.carousel-slide:hover { transform: scale(1.02); }
+.carousel-slide:active { transform: scale(0.98); }
+
+/* Large station artwork */
+.carousel-logo {
+  width: clamp(72px, 45%, 100px);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+  /* Edge ring first, then the existing drop shadow */
+  box-shadow: 0 0 0 1px var(--border-light), 0 4px 16px rgba(4,30,40,0.18);
+  background: var(--logo-card-bg);
+  transition: box-shadow 0.2s;
+}
+/* Flagged logos are transparent wordmarks: contain (not cover) so wide ones aren't cropped */
+.carousel-logo.on-dark,
+.carousel-logo.on-light { object-fit: contain; padding: 6px; }
+.carousel-logo.on-dark  { background: #1a1d21; }
+/* Dark artwork on alpha needs a light card; the default card is already light, so .on-light only forces pure white */
+.carousel-logo.on-light { background: #ffffff; }
+
+/* Logo placeholder when no image */
+.carousel-logo-placeholder {
+  width: clamp(72px, 45%, 100px);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--bg-panel-alt) 0%, var(--border) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(4,30,40,0.18);
+}
+.carousel-logo-placeholder svg {
+  width: 32px; height: 32px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+/* Station name */
+.carousel-name {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: center;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Genre badges */
+.carousel-genres {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.carousel-genre-badge {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* Nav arrows */
+.carousel-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  width: 28px; height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.8;  /* 0.6 put the icon below 3:1 */
+  transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+}
+.carousel-nav:hover {
+  opacity: 1;
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+.carousel-nav:active { transform: translateY(-50%) scale(0.92); }
+.carousel-nav svg {
+  width: 14px; height: 14px;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.carousel-prev { left: 6px; }
+.carousel-next { right: 6px; }
+
+/* Active slide highlight */
+.carousel-slide.active .carousel-logo,
+.carousel-slide.active .carousel-logo-placeholder {
+  box-shadow: 0 0 0 3px var(--accent), 0 4px 20px rgba(4,82,76,0.3);
+}
+.carousel-slide.active .carousel-name { color: var(--accent); }
+
+/* ── Carousel footer: genre indicator + dots ── */
+.carousel-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.carousel-genre-indicator {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.carousel-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--border-light);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+.carousel-dot:hover { background: var(--text-muted); }
+.carousel-dot.active {
+  background: var(--accent);
+  transform: scale(1.4);
+}
+
+/* ── Equalizer visualiser ── */
+.equalizer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 56px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel-alt);
+}
+
+.eq-bar {
+  width: 7px;
+  min-height: 3px;
+  background: linear-gradient(to top, var(--meter-green) 0%, var(--meter-green) 60%, var(--meter-amber) 100%);
+  border-radius: 2px;
+  transition: height 0.06s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar { transition: none; }
+  .equalizer[data-playing="true"] .eq-bar { height: 12px !important; }
+}
+
+/* Error state */
+.stations-error {
+  padding: 16px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CENTRE DECK — cover art, track info, transport controls
+   ═══════════════════════════════════════════════════════════════════════════ */
+.console-deck {
+  grid-area: deck;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: transparent;  /* the photo shows through from body::before */
+  position: relative;
+  overflow: hidden;
+}
+/* ── Station-change "tuning" glitch — body.tuning is toggled by startTuning()/endTuning() ── */
+/* Scanline + static wash over the deck; pointer-events:none so clicks still
+   reach the transport controls mid-glitch. */
+.console-deck::after {
+  content: "";
+  position: absolute; inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, rgba(255,255,255,0.05), transparent 70%);
+  mix-blend-mode: screen;
+  transition: opacity 0.3s ease;
+}
+body.tuning .console-deck::after { animation: tune-static 0.18s steps(2) infinite; }
+@keyframes tune-static {
+  0%   { opacity: 0.9; background-position: 0 0, center; }
+  100% { opacity: 0.55; background-position: 0 2px, center; }
+}
+/* Track text + tiles get a quick RGB-split jitter, like a signal locking on. */
+body.tuning .deck-tiles,
+body.tuning .deck-track { animation: tune-jitter 0.35s steps(3) 2; }
+@keyframes tune-jitter {
+  0%   { transform: translateX(0);    text-shadow: none; }
+  33%  { transform: translateX(-2px); text-shadow: 2px 0 rgba(255,0,80,0.6), -2px 0 rgba(0,220,255,0.6); }
+  66%  { transform: translateX(2px);  text-shadow: -2px 0 rgba(255,0,80,0.6), 2px 0 rgba(0,220,255,0.6); }
+  100% { transform: translateX(0);    text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.tuning .console-deck::after,
+  body.tuning .deck-tiles,
+  body.tuning .deck-track { animation: none; }
+}
+.deck-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 640px;
+  width: 100%;
+  position: relative;
+  z-index: 10;
+}
+
+/* Cover art */
+.deck-cover-wrap {
+  width: clamp(160px, 28vw, 240px);
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  box-shadow: 0 8px 32px rgba(4,30,40,0.22);
+}
+.deck-cover {
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+.deck-cover-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.deck-cover-placeholder svg {
+  width: 40px; height: 40px;
+  fill: none;
+  stroke: var(--border-light);
+  stroke-width: 1.5;
+}
+.deck-cover-placeholder-text {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* Track info */
+.deck-track {
+  text-align: center;
+  min-height: 72px;
+  background: var(--bg-panel);  /* needs its own surface; it used to sit on the dark overlay, which is gone */
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.deck-track-placeholder {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.deck-track-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.deck-artist {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--text-warm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.deck-title {
+  font-size: 1.15rem;
+  color: var(--text-primary);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+.deck-title[href]:hover,
+.deck-title[href]:focus-visible {
+  color: var(--accent);
+  border-bottom-color: var(--accent-dim);
+}
+.deck-source {
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+/* Rights-holder credit (e.g. BBC streams). Same muted tone as .deck-source but
+   not uppercase: it's a sentence with a © mark, not a tag. */
+.deck-attribution {
+  display: block;
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.deck-heard {
+  font-size: 0.62rem;
+  color: var(--text-warm);  /* no opacity: it would cut contrast below AA */
+  margin-top: 2px;
+}
+
+/* Transport controls */
+.deck-transport {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.transport-btn {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: background 0.15s, transform 0.1s;
+  box-shadow: 0 4px 16px rgba(4,82,76,0.3);
+}
+.transport-btn:hover { background: #8aeadd; transform: scale(1.04); }  /* accent is now light, so hover lightens rather than darkens */
+.transport-btn:active { transform: scale(0.96); }
+.transport-btn svg {
+  width: 22px; height: 22px;
+  fill: #0a2a24;  /* dark icon: the accent behind it is now light turquoise */
+  position: absolute;
+}
+.transport-btn .spinner {
+  display: none;
+  width: 22px; height: 22px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  position: absolute;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.transport-btn.buffering svg { display: none; }
+.transport-btn.buffering .spinner { display: block; }
+
+.transport-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 90px;
+}
+.status-label {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.status-label.live { color: var(--on-air); }
+.status-uptime {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.transport-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mute-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  opacity: 0.8;  /* 0.6 gave 2.8:1 for the icon, below the 3:1 UI minimum */
+  transition: opacity 0.15s;
+}
+.mute-btn:hover { opacity: 1; }
+.mute-btn svg {
+  width: 18px; height: 18px;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 80px; height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--vol-pct, 80%),
+    var(--border-light) var(--vol-pct, 80%)
+  );
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(4,30,40,0.25);
+}
+input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  cursor: pointer;
+  border: none;
+}
+
+.keyboard-hint {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  background: var(--bg-panel);  /* own surface: it used to sit on the dark overlay, which is gone */
+  padding: 4px 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+  font-size: 0.55rem;
+  color: var(--text-muted);
+  font-family: inherit;
+}
+
+/* Error banner */
+.error-banner {
+  display: none;
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(180,30,30,0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #ffffff;  /* the old pink text was 4.1:1 over the lightest pixel */
+  font-size: 0.75rem;
+  padding: 10px 16px;
+  border-radius: 8px;
+  align-items: center;
+  gap: 8px;
+  max-width: 90%;
+}
+.error-banner.visible { display: flex; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RIGHT RAIL — stream stats, track actions, similar stations
+   ═══════════════════════════════════════════════════════════════════════════ */
+.console-right {
+  grid-area: right;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-light) transparent;
+}
+.console-right::-webkit-scrollbar { width: 6px; }
+.console-right::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+/* Readout panel */
+.readout-panel { border-bottom: 1px solid var(--border); }
+.readouts { padding: 10px 16px 14px; }
+
+.readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.readout:last-child { border-bottom: none; }
+.readout-label {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-label);
+}
+.readout-value {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: right;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Actions panel */
+.actions-panel { border-bottom: 1px solid var(--border); }
+.track-meta {
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.track-meta-title {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-meta-album {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.track-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px 14px;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s, transform 0.1s, opacity 0.12s;
+}
+.action-btn svg {
+  width: 16px; height: 16px;
+  flex-shrink: 0;
+}
+.action-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Spotify button */
+.spotify-save-btn {
+  background: transparent;
+  border: 1.5px solid #1ed760;
+  color: #1ed760;  /* Spotify's lighter brand green; the dark #0b5c2a used on light glass disappears on dark glass */
+}
+.spotify-save-btn:hover:not(:disabled) {
+  background: #1DB954;
+  color: #0a0c0e;  /* 7.6:1 on brand green */
+  transform: scale(1.02);
+}
+.spotify-save-btn:active:not(:disabled) { transform: scale(0.98); }
+.spotify-save-btn:disabled { opacity: 0.4; cursor: default; }
+.spotify-save-btn[data-state="saving"] { cursor: wait; }  /* no opacity dimming: it blended the text below 4.5:1; the "Adding…" label already signals the state */
+.spotify-save-btn[data-state="done"] { background: #1DB954; color: #0a0c0e; }
+.spotify-save-btn[data-state="error"] { border-color: #ff8a8f; color: #ff8a8f; }  /* light red: the dark red failed on dark glass */
+
+/* Spotify target dropdown, reconnect button and library badge (KAN-13) */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.spotify-target { width: 100%; }
+.spotify-target[hidden], .spotify-reconnect-btn[hidden], .spotify-library-badge[hidden] { display: none; }
+.spotify-target-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #1ed760;
+  background: transparent;
+  color: var(--text, #fff);
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color-scheme: dark;  /* native dropdown list stays readable on dark glass */
+  text-overflow: ellipsis;
+}
+.spotify-reconnect-btn {
+  background: transparent;
+  border: 1.5px dashed var(--text-muted);
+  color: var(--text-muted);
+}
+.spotify-reconnect-btn:hover { color: #1ed760; border-color: #1ed760; }
+.action-btn span.spotify-library-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.62rem;
+  color: #1ed760;  /* same light green as the button text: the darker green fails contrast on dark glass */
+}
+.spotify-save-btn[data-state="done"] .spotify-library-badge { color: #0a0c0e; }  /* the done state fills the button green */
+
+/* Shazam button */
+.shazam-btn {
+  background: #0a66c2;
+  border: 1.5px solid #0a66c2;
+  color: #fff;
+}
+.shazam-btn:hover { background: #08549f; border-color: #08549f; transform: scale(1.02); }
+.shazam-btn:active { transform: scale(0.98); }
+.shazam-btn[data-state="listening"] {
+  background: #08549f;
+  cursor: progress;
+  animation: shazam-pulse 1.2s ease-in-out infinite;
+}
+.shazam-btn[data-state="listening"]:hover { transform: none; }
+@keyframes shazam-pulse { 50% { opacity: 0.55; } }
+.shazam-btn[data-state="done"] { background: #084b8a; border-color: #084b8a; }
+.shazam-btn[data-state="error"] {
+  background: transparent;
+  border-color: var(--border-light);
+  color: var(--text-muted);
+}
+.shazam-btn[data-state="error"]:hover { background: var(--bg-panel-alt); transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shazam-btn[data-state="listening"] { animation: none; opacity: 0.75; }
+}
+
+/* Similar panel */
+.similar-panel { flex: 1; min-height: 0; }
+.similar-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px 16px;
+}
+.similar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--bg-panel-alt);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.similar-card:hover {
+  background: var(--bg-console);
+  border-color: var(--accent);
+}
+.similar-name {
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.similar-why {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — mobile: stacked layout with vertical scroll
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  html, body { overflow: auto; }
+
+  .console {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  /* Pin the photo layer to the large viewport: with inset:0 it resized (and re-cropped `cover`)
+     each time the mobile URL bar collapsed on scroll, which the sticky bar's blur re-sampled as a flash. */
+  body::before { bottom: auto; height: 100vh; height: 100lvh; }  /* 100vh first: fallback where lvh is unsupported */
+
+  .console-top {
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    /* No backdrop-filter on the sticky bar: re-blurring a moving backdrop every scroll frame
+       flickers on iOS/Android compositors. Opaque solid token keeps text contrast instead. */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--bg-panel-solid);
+  }
+  .top-clock { display: none; }
+
+  .console-left {
+    order: 3;
+    border-right: none;
+    border-top: 1px solid var(--border);
+    max-height: 280px;
+    margin-top: 16px;  /* photo gap so Channels reads as its own panel, not a continuation of the Track buttons */
+  }
+
+  .console-deck {
+    order: 1;
+    padding: 32px 16px;
+  }
+  .deck-tiles { flex-direction: column; }
+  .carousel-container { min-height: 160px; }
+  .carousel-slide { padding: 12px 8px; gap: 8px; }
+  .carousel-logo { width: clamp(60px, 35%, 80px); }
+  .carousel-logo-placeholder { width: clamp(60px, 35%, 80px); }
+  .equalizer { height: 44px; padding: 8px 12px; }
+  .eq-bar { width: 5px; }
+  .deck-cover-wrap { width: clamp(140px, 45vw, 200px); }
+
+  .console-right {
+    order: 2;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  /* Stream readouts (format, bitrate, sample rate…) are desktop-only: technical detail that cost phone
+     users a screen of scrolling. JS still fills them; they are just not rendered. */
+  .readout-panel { display: none; }
+  .console-foot { order: 5; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }  /* last on the page; safe-area keeps it clear of the iPhone home bar */
+}
+
+/* Phones: the nav can't fit wordmark + ON AIR + station title, so fall back to the logo alone */
+@media (max-width: 480px) {
+  .nav-wordmark { display: none; }
+}
+
+@media (max-width: 720px) {
+  .nav-wordmark { height: 24px; } /* shrink rather than hide: it is now the only visible brand name */
+  .top-station { max-width: 120px; }
+  .keyboard-hint { display: none; }
+
+  .deck-transport {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+  .transport-status { order: 3; width: 100%; text-align: center; }
+
+  /* Carousel: swipe-only on mobile */
+  .carousel-nav { display: none; }
+  .carousel-dots { gap: 4px; }
+  .carousel-dot { width: 5px; height: 5px; }
+  .equalizer { height: 36px; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   UTILITIES
+   ═══════════════════════════════════════════════════════════════════════════ */
+audio { display: none; }
+
+/* Hidden hero station div for JS compatibility */
+#heroStation { display: none !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HELP: tooltip + first-visit dialog
+   ═══════════════════════════════════════════════════════════════════════════ */
+.help-btn {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit; font-weight: 600; font-size: 0.8rem; line-height: 1;
+  cursor: pointer;
+}
+.help-btn:hover { background: var(--accent-dim); border-color: var(--accent); }
+.help-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* feedback-btn reuses help-btn's circle/border/hover; an <a> needs its own
+   centering since it has no button-element default, and its own text-decoration
+   reset since it's a link. */
+.feedback-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.feedback-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.tooltip {
+  position: fixed;          /* fixed, not absolute: panels clip overflow, the viewport doesn't */
+  z-index: 1000;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(4,30,40,0.96);  /* near-opaque: a tip can land over the bright sky, where the .74 glass would be too thin for small text */
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  pointer-events: none;     /* never steals the hover from the control under it */
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.tooltip.visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tooltip { transition: none; } }
+
+.help-dialog {
+  max-width: 460px;
+  width: calc(100% - 32px);
+  margin: auto;
+  padding: 24px;
+  border-radius: 14px;
+  border: 1px solid var(--border-light);
+  background: rgba(7,44,58,0.96);  /* same sea tint as the panels, near-opaque: it's read once, carefully */
+  color: var(--text-primary);
+  box-shadow: 0 16px 48px rgba(4,30,40,0.5);
+}
+.help-dialog::backdrop { background: rgba(4,30,40,0.45); }
+.help-dialog h2 { font-size: 1.1rem; margin-bottom: 14px; }
+.help-steps { padding-left: 20px; display: grid; gap: 10px; font-size: 0.85rem; color: var(--text-secondary); }
+.help-steps strong { color: var(--text-primary); }
+.help-keys, .help-touch { margin-top: 16px; font-size: 0.75rem; color: var(--text-muted); }
+.help-touch { margin-top: 6px; }
+.help-close {
+  margin-top: 20px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #0a2a24;           /* same dark-on-turquoise pairing as the play button icon */
+  font-family: inherit; font-weight: 600; font-size: 0.85rem;
+  cursor: pointer;
+}
+.help-close:hover { background: #8aeadd; }
+.help-close:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }

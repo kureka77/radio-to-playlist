@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Afterhours Éxitos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="/static/hero-cove.webp" type="image/webp" />
+  <!-- ?v= is the first 8 hex of style.css's sha256. nginx caches /static/
+       for a day, so without this a CSS change is invisible until that
+       expires — which is exactly how a fixed logo background kept
+       rendering stale. tests/test_asset_version.py fails if the two drift. -->
+  <link rel="stylesheet" href="/static/style.css?v=7eb15af9" />
+  <!-- integrity: subresource integrity hash. The browser refuses to run the file
+       if its bytes don't match, so a compromised or hijacked CDN can't silently
+       swap in different JavaScript. crossorigin is required for the check to run
+       at all on a cross-origin script. Regenerate if the version pin changes:
+       curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A -->
+  <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"
+          integrity="sha384-w6Gb3fXHb5e1LUYa/hYA5Q41bEDglN5ZPCG7Jvnoo8/X90oGnlPqBlBJCe38mEMm"
+          crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <div class="console">
+    <!-- ═══ Top bar ═══ -->
+    <header class="console-top" id="mainNav">
+      <a class="nav-brand" href="#" aria-label="Afterhours Éxitos">
+        <picture>
+          <source srcset="/static/logo-sunburst.webp" type="image/webp" />
+          <img class="nav-logo" src="/static/logo-sunburst.png" width="32" height="32" alt="" />
+        </picture>
+        <picture>
+          <source srcset="/static/wordmark.webp" type="image/webp" />
+          <img class="nav-wordmark" src="/static/wordmark.png" width="183" height="36" alt="Afterhours Éxitos" />
+        </picture>
+      </a>
+
+      <div class="top-center">
+        <div class="on-air-pill" data-tip="Live radio: every station streams in real time"><span class="on-air-dot"></span> ON AIR</div>
+        <span class="top-station" id="navStationName">Select a station</span>
+      </div>
+
+      <div class="top-right">
+        <div class="top-listeners" id="navListeners" style="display:none">
+          <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span id="listenerCount">—</span>
+        </div>
+        <div class="top-clock" id="topClock"></div>
+        <a class="help-btn feedback-btn" id="feedbackBtn" href="mailto:feedback@kureka.uk" aria-label="Send feedback" data-tip="Feedback or questions">
+          <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>
+        </a>
+        <button class="help-btn" id="helpBtn" type="button" aria-label="How to use Afterhours Éxitos" aria-haspopup="dialog" data-tip="How it works (press ?)">?</button>
+      </div>
+    </header>
+
+    <!-- ═══ Left rail: station list ═══ -->
+    <aside class="console-left">
+      <div class="panel-header" data-tip="Click a station to tune in">Channels</div>
+
+      <div class="station-rail" id="stationRail">
+        <!-- JS populates: one .station-row per station -->
+      </div>
+    </aside>
+
+    <!-- ═══ Centre deck ═══ -->
+    <main class="console-deck">
+      <div class="deck-inner">
+        <!-- Two tiles: carousel (+ equalizer) | cover art -->
+        <div class="deck-tiles">
+          <div class="deck-tile deck-tile-carousel">
+            <!-- Carousel container -->
+            <div class="carousel-container">
+              <button class="carousel-nav carousel-prev" id="carouselPrev" aria-label="Previous station" data-tip="Previous station (←)">
+                <svg viewBox="0 0 24 24"><polyline points="15,18 9,12 15,6"/></svg>
+              </button>
+
+              <div class="carousel-viewport" id="stationsList">
+                <!-- JS populates: one .carousel-slide per station -->
+              </div>
+
+              <button class="carousel-nav carousel-next" id="carouselNext" aria-label="Next station" data-tip="Next station (→)">
+                <svg viewBox="0 0 24 24"><polyline points="9,6 15,12 9,18"/></svg>
+              </button>
+            </div>
+
+            <!-- Genre indicator + dot navigation -->
+            <div class="carousel-footer">
+              <span class="carousel-genre-indicator" id="carouselGenre">Select a station</span>
+              <div class="carousel-dots" id="carouselDots"></div>
+            </div>
+
+            <!-- Equalizer visualiser -->
+            <div class="equalizer" id="equalizer" aria-hidden="true">
+              <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+              <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+              <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+              <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+              <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+              <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+              <div class="eq-bar"></div><div class="eq-bar"></div>
+            </div>
+          </div>
+
+          <!-- Cover art -->
+          <div class="deck-tile deck-tile-cover">
+            <div class="deck-tile-cover-inner">
+              <div class="deck-cover-wrap">
+                <img class="deck-cover" id="heroCover" alt="" style="display:none"
+                     onerror="this.style.display='none'" />
+                <div class="deck-cover-placeholder" id="coverPlaceholder">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>
+                  <span class="deck-cover-placeholder-text" id="coverPlaceholderText">Analysing stream…</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Track info -->
+        <div class="deck-track">
+          <p class="deck-track-placeholder" id="trackPlaceholder">Pick a station, then press ▶ to listen</p>
+          <div class="deck-track-info" id="heroTrackInfo" style="display:none">
+            <p class="deck-artist" id="heroArtist"></p>
+            <a class="deck-title" id="heroTitle" target="_blank" rel="noopener noreferrer"></a>
+            <span class="deck-source" id="heroSource" style="display:none">via Shazam</span>
+            <span class="deck-source" id="heroArtSource" style="display:none">Art: Spotify</span>
+            <span class="deck-heard" id="heroHeard" style="display:none"></span>
+          </div>
+          <!-- Outside heroTrackInfo on purpose: HLS stations (the BBC ones) never
+               report a track, so a credit inside it would never be visible. -->
+          <span class="deck-attribution" id="heroAttribution" style="display:none"></span>
+        </div>
+
+        <!-- Transport controls -->
+        <div class="deck-transport">
+          <button class="transport-btn play-btn" id="playBtn" aria-label="Play" data-tip="Play / pause (Space)">
+            <svg id="iconPlay" viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+            <svg id="iconPause" viewBox="0 0 24 24" style="display:none">
+              <rect x="5" y="3" width="4" height="18" rx="1"/>
+              <rect x="15" y="3" width="4" height="18" rx="1"/>
+            </svg>
+            <span class="spinner"></span>
+          </button>
+
+          <div class="transport-status">
+            <span class="status-label" id="playerStatus">Stopped</span>
+            <span class="status-uptime" id="playerUptime"></span>
+          </div>
+
+          <div class="transport-volume">
+            <button class="mute-btn" id="muteBtn" aria-label="Toggle mute" data-tip="Mute / unmute">
+              <svg id="volIconOn" viewBox="0 0 24 24">
+                <polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/>
+                <path d="M15.54,8.46a5,5,0,0,1,0,7.07"/>
+                <path d="M19.07,4.93a10,10,0,0,1,0,14.14"/>
+              </svg>
+              <svg id="volIconOff" viewBox="0 0 24 24" style="display:none">
+                <polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/>
+                <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+            </button>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" data-tip="Volume" />
+          </div>
+        </div>
+
+        <span class="keyboard-hint" aria-hidden="true"><kbd>Space</kbd> play/pause <kbd>←</kbd><kbd>→</kbd> station <kbd>?</kbd> help</span>
+      </div>
+
+      <div class="error-banner" id="errorBanner" role="alert">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span id="errorMsg">Stream unavailable. Retrying…</span>
+      </div>
+    </main>
+
+    <!-- ═══ Right rail: stream stats + actions ═══ -->
+    <aside class="console-right">
+      <!-- Stream readouts -->
+      <div class="readout-panel">
+        <div class="panel-header">Stream</div>
+        <div class="readouts">
+          <div class="readout"><span class="readout-label" data-tip="The station you are tuned to">Station</span><span class="readout-value" id="statStation">—</span></div>
+          <div class="readout"><span class="readout-label" data-tip="Audio codec of the stream, e.g. MPEG (MP3) or AAC">Format</span><span class="readout-value" id="statFormat">—</span></div>
+          <div class="readout"><span class="readout-label" data-tip="Audio quality in kbps: higher means more detail">Bitrate</span><span class="readout-value" id="statBitrate">—</span></div>
+          <div class="readout"><span class="readout-label" data-tip="Sample rate: 44.1 kHz is CD quality">Sample</span><span class="readout-value" id="statSampleRate">—</span></div>
+          <div class="readout"><span class="readout-label" data-tip="People listening to this station right now, as reported by the broadcaster">Listeners</span><span class="readout-value" id="listenerStat">—</span></div>
+          <div class="readout"><span class="readout-label" data-tip="How long the station's stream has been live">On Air</span><span class="readout-value" id="uptimeStat">—</span></div>
+        </div>
+      </div>
+
+      <!-- Track actions -->
+      <div class="actions-panel">
+        <div class="panel-header">Track</div>
+        <div class="track-meta">
+          <span class="track-meta-title" id="infoTitle">—</span>
+          <span class="track-meta-album" id="infoAlbum"></span>
+        </div>
+        <div class="track-actions">
+          <div class="spotify-target" id="spotifyTargetRow" hidden>
+            <label for="spotifyTarget" class="sr-only">Save to</label>
+            <select id="spotifyTarget" class="spotify-target-select"></select>
+          </div>
+          <button class="action-btn spotify-reconnect-btn" id="spotifyReconnectBtn" hidden data-tip="Spotify needs one more permission to list and add to your playlists">Enable playlists</button>
+          <button class="action-btn spotify-save-btn" id="spotifySaveBtn" data-state="idle" disabled aria-label="Add current track to Spotify" data-tip="Save the playing track to Spotify">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+            <span id="spotifySaveLabel">Add to Spotify</span>
+            <span class="spotify-library-badge" id="spotifyLibraryBadge" hidden>In your library</span>
+          </button>
+          <button class="action-btn shazam-btn" id="shazamBtn" data-state="idle" aria-label="Name this track with Shazam" data-tip="Unknown track? Listens for a few seconds and names it">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+            <span id="shazamLabel">Name this track</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Similar stations -->
+      <div class="similar-panel" id="stationsSimilar" style="display:none">
+        <div class="panel-header" data-tip="Stations that have played the same artists">Similar</div>
+        <div class="similar-grid" id="similarGrid"></div>
+      </div>
+    </aside>
+
+    <!-- ═══ Hidden station heading for JS compatibility ═══ -->
+    <div id="heroStation" style="display:none"></div>
+
+    <!-- ═══ Footer: maker credit. Inside .console so it is a grid row on desktop and the last flex item on mobile ═══ -->
+    <footer class="console-foot">
+      <span class="foot-part">Designed by <strong>Adrian Kurek</strong></span> · <span class="foot-part">© <span id="footYear">2026</span> Afterhours Éxitos</span>
+    </footer>
+  </div>
+
+  <!-- One shared tooltip, positioned by JS with position:fixed so panel overflow can't clip it.
+       aria-hidden: the controls already carry aria-labels, so screen readers would hear it twice. -->
+  <div class="tooltip" id="tooltip" aria-hidden="true"></div>
+
+  <dialog class="help-dialog" id="helpDialog" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">How to listen</h2>
+    <ol class="help-steps">
+      <li><strong>Pick a station.</strong> Click one in <em>Channels</em>, or swipe the carousel. Stations are grouped by genre.</li>
+      <li><strong>Press ▶.</strong> Browsers only start audio after a click or tap, so nothing plays until you press play.</li>
+      <li><strong>See what's playing.</strong> The artist and title appear under the cover. If a station doesn't send them, the track is identified automatically after a few seconds.</li>
+      <li><strong>Like a track?</strong> <em>Name this track</em> identifies it on demand; <em>Add to Spotify</em> saves it to Liked Songs or a playlist.</li>
+      <li><strong>Explore.</strong> The <em>Similar</em> panel suggests stations that have played the same artists as the one you're on.</li>
+    </ol>
+    <p class="help-keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> change station · <kbd>?</kbd> this help · <kbd>Esc</kbd> close</p>
+    <p class="help-touch">On a phone, tap a station, then tap ▶. Hover any control on a computer to see what it does.</p>
+    <form method="dialog"><button class="help-close" autofocus>Start listening</button></form>
+  </dialog>
+
+  <audio id="radioAudio" preload="none"></audio>
+
+  <script>
+    // ── Stations ──────────────────────────────────────────────────────────────
+    // Loaded from /api/stations at startup. stations.json in the repo root is
+    // the single source of truth, shared with the backend: this array used to
+    // be hardcoded here and each station's URL was sent to the server on every
+    // poll, which let a caller point the server at any URL it could reach
+    // (SSRF). The server now resolves URLs itself from that same file, so what
+    // arrives here is display/playback data only.
+    //
+    // logo: hotlinked, never downloaded/stored — a stored copy would make this
+    // server a host of the broadcaster's artwork rather than a pointer to it
+    // (same boundary as the streams; see docs/shareable-player-redesign.prd.md),
+    // from radio-browser.info's crowd-sourced favicon
+    // field. Only set where that lookup actually resolved — most small
+    // sub-brand streams aren't in that database at all, and get the
+    // styled-text fallback instead.
+    let STATIONS = [];
+    // Maps carousel DOM position -> STATIONS index, in the same genre-grouped
+    // order as the left rail (buildCarousel populates it). Needed because the
+    // carousel's slide position no longer equals its STATIONS index once
+    // slides are grouped by genre instead of built in raw STATIONS order.
+    let CAROUSEL_ORDER = [];
+
+    const PURE_IBIZA_START = new Date("2026-04-12T09:30:29+02:00");
+    const MAX_RETRIES = 5, RETRY_DELAY = 3000;
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    let activeIdx  = -1;   // no station selected yet
+    let carouselIdx = -1;  // station centred in the carousel; differs from activeIdx after a swipe (swiping doesn't select)
+    let playing    = false, muted = false, prevVol = 0.8;
+    let retries    = 0, retryTimer = null;
+    let uptimeInterval = null, sessionStart = null;
+    let hlsInstance = null;
+    // {station, startedAt} for the listen in progress, null between listens. Holds the
+    // station name itself because selectStation moves activeIdx before stopping the old one.
+    let currentListen = null;
+
+    // ── DOM ───────────────────────────────────────────────────────────────────
+    const audio           = document.getElementById("radioAudio");
+    const playBtn         = document.getElementById("playBtn");
+    const iconPlay        = document.getElementById("iconPlay");
+    const iconPause       = document.getElementById("iconPause");
+    const volSlider       = document.getElementById("volumeSlider");
+    const muteBtn         = document.getElementById("muteBtn");
+    const volIconOn       = document.getElementById("volIconOn");
+    const volIconOff      = document.getElementById("volIconOff");
+    const playerStatus    = document.getElementById("playerStatus");
+    const playerUptime    = document.getElementById("playerUptime");
+    const errorBanner     = document.getElementById("errorBanner");
+    const errorMsg        = document.getElementById("errorMsg");
+    const heroTrackInfo   = document.getElementById("heroTrackInfo");
+    const heroCover       = document.getElementById("heroCover");
+    const heroArtist      = document.getElementById("heroArtist");
+    const heroTitle       = document.getElementById("heroTitle");
+    const heroSource      = document.getElementById("heroSource");
+    const heroArtSource   = document.getElementById("heroArtSource");
+    const heroAttribution = document.getElementById("heroAttribution");
+    // Keep the footer year current without a yearly edit; the static 2026 in the HTML is the no-JS fallback
+    document.getElementById("footYear").textContent = new Date().getFullYear();
+    const trackPlaceholder= document.getElementById("trackPlaceholder");
+    const heroHeard       = document.getElementById("heroHeard");
+    const stationsSimilar = document.getElementById("stationsSimilar");
+    const similarGrid     = document.getElementById("similarGrid");
+    const shazamBtn       = document.getElementById("shazamBtn");
+    const shazamLabel     = document.getElementById("shazamLabel");
+    const infoTitle       = document.getElementById("infoTitle");
+    const infoAlbum       = document.getElementById("infoAlbum");
+    const navStationName  = document.getElementById("navStationName");
+    const navListeners    = document.getElementById("navListeners");
+    const listenerCount   = document.getElementById("listenerCount");
+    const listenerStat    = document.getElementById("listenerStat");
+    const uptimeStat      = document.getElementById("uptimeStat");
+    const stationsList    = document.getElementById("stationsList");
+    const stationRail     = document.getElementById("stationRail");
+    const statStation     = document.getElementById("statStation");
+    const statFormat      = document.getElementById("statFormat");
+    const statBitrate     = document.getElementById("statBitrate");
+    const statSampleRate  = document.getElementById("statSampleRate");
+    const spotifySaveBtn  = document.getElementById("spotifySaveBtn");
+    const spotifySaveLabel= document.getElementById("spotifySaveLabel");
+    const spotifyTarget   = document.getElementById("spotifyTarget");
+    const spotifyTargetRow= document.getElementById("spotifyTargetRow");
+    const spotifyReconnectBtn = document.getElementById("spotifyReconnectBtn");
+    const spotifyLibraryBadge = document.getElementById("spotifyLibraryBadge");
+    const heroStation     = document.getElementById("heroStation");
+    const coverPlaceholder= document.getElementById("coverPlaceholder");
+    const coverPlaceholderText = document.getElementById("coverPlaceholderText");
+    const topClock        = document.getElementById("topClock");
+    const carouselPrev    = document.getElementById("carouselPrev");
+    const carouselNext    = document.getElementById("carouselNext");
+    const carouselDots    = document.getElementById("carouselDots");
+    const carouselGenre   = document.getElementById("carouselGenre");
+    const equalizer       = document.getElementById("equalizer");
+    const eqBars          = equalizer.querySelectorAll(".eq-bar");
+
+    // ── Station-change jingle + glitch FX (ElevenLabs-generated house sting) ──
+    // A second <audio> element, separate from radioAudio, so the stream's
+    // src/HLS lifecycle never touches it; preload="auto" because it's ~25 KB
+    // and must start instantly on the click that switches station.
+    const tuneSfx = new Audio("/static/sfx/jingle.mp3");
+    tuneSfx.preload = "auto";
+    // Fixed 25% (not scaled by the stream volume) so the ident stays a quiet
+    // backdrop under the music, whatever the slider is at.
+    const JINGLE_VOLUME = 0.25;
+    let tuneClassTimer = null;
+
+    function startTuning() {
+      // Mute still wins: a muted listener hears nothing, jingle included.
+      if (!muted) {
+        tuneSfx.volume = JINGLE_VOLUME;
+        tuneSfx.currentTime = 0;   // restart on rapid station hopping rather than overlap
+        // play() can still reject (e.g. a decode error) — the stream matters more, so log and move on.
+        tuneSfx.play().catch(err => console.warn("tuning sfx:", err));
+      }
+      // prefersReducedMotion is the page-wide boolean declared further down (read at call time).
+      if (!prefersReducedMotion) {
+        // Remove-then-reflow-then-add restarts the CSS animation on rapid station hopping.
+        document.body.classList.remove("tuning");
+        void document.body.offsetWidth;
+        document.body.classList.add("tuning");
+        clearTimeout(tuneClassTimer);
+        // Safety net: clear the glitch even if the stream never fires "playing".
+        tuneClassTimer = setTimeout(() => document.body.classList.remove("tuning"), 2500);
+      }
+    }
+
+    function endTuning() {
+      // Only the visual glitch ends here — the jingle is a 1s subtle deep-house sting and
+      // is left to finish (with its own fade) rather than being cut mid-bar.
+      document.body.classList.remove("tuning");
+    }
+
+    // ── Background zoom on load: class goes on body because JS can't target ::before ──
+    window.addEventListener("load", () => document.body.classList.add("bg-loaded"));
+
+    // ── Clock ─────────────────────────────────────────────────────────────────
+    function updateClock() {
+      const now = new Date();
+      topClock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ── Equalizer animation ──────────────────────────────────────────────────
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let eqAnimFrame = null;
+
+    function animateEqualizer() {
+      if (!playing || prefersReducedMotion) {
+        eqBars.forEach(bar => bar.style.height = "3px");
+        equalizer.dataset.playing = "false";
+        return;
+      }
+      equalizer.dataset.playing = "true";
+      const count = eqBars.length;
+      eqBars.forEach((bar, i) => {
+        const bias = 1 - Math.abs(i - count / 2) / (count / 2);
+        const h = Math.random() * 38 * (0.4 + bias * 0.6) + 3;
+        bar.style.height = h + "px";
+      });
+      eqAnimFrame = requestAnimationFrame(() => setTimeout(animateEqualizer, 60));
+    }
+
+    function stopMeterAnimation() {
+      if (eqAnimFrame) cancelAnimationFrame(eqAnimFrame);
+      eqBars.forEach(bar => bar.style.height = "3px");
+      equalizer.dataset.playing = "false";
+    }
+
+    // ── Build left-rail station list, grouped by genre ────────────────────────
+    // Mirrors static/utils.js's groupStationsByGenre/GENRE_ORDER (covered by
+    // tests/js/utils.test.js) — kept inline here since index.html has no
+    // module loader to import that file from.
+    const GENRE_ORDER = ["House", "Techno", "Chillout", "Lounge", "Latin", "Dance", "Classics", "Talk"];
+
+    function groupStationsByGenre(stations, order = GENRE_ORDER) {
+      const placed = new Set();
+      const indexed = stations.map((s, idx) => ({ ...s, idx }));
+      return order
+        .map(genre => {
+          const matches = indexed.filter(s => !placed.has(s.idx) && (s.genres || []).includes(genre));
+          matches.forEach(s => placed.add(s.idx));
+          return { genre, stations: matches };
+        })
+        .filter(group => group.stations.length > 0);
+    }
+
+    // Mirrors static/utils.js's logoBackgroundClass (covered by
+    // tests/js/utils.test.js) — kept inline here since index.html has no
+    // module loader to import that file from.
+    function logoBackgroundClass(logoBackground) {
+      if (logoBackground === "dark")  return " on-dark";
+      if (logoBackground === "light") return " on-light";
+      return "";
+    }
+
+    function buildStationRow(s, idx) {
+      const row = document.createElement("button");
+      row.className = "station-row";
+      row.dataset.idx = idx;
+      row.type = "button";
+
+      if (s.logo) {
+        const img = document.createElement("img");
+        img.className = "station-row-logo" + logoBackgroundClass(s.logoBackground);
+        img.src = s.logo;
+        img.alt = "";
+        img.onerror = () => {
+          const placeholder = document.createElement("div");
+          placeholder.className = "station-row-logo-placeholder";
+          placeholder.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>';
+          img.replaceWith(placeholder);
+        };
+        row.appendChild(img);
+      } else {
+        const placeholder = document.createElement("div");
+        placeholder.className = "station-row-logo-placeholder";
+        placeholder.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>';
+        row.appendChild(placeholder);
+      }
+
+      const name = document.createElement("span");
+      name.className = "station-row-name";
+      name.textContent = s.name;
+      row.appendChild(name);
+
+      row.dataset.tip = `Tune in to ${s.name}`;
+      row.addEventListener("click", () => selectStation(idx));
+      return row;
+    }
+
+    function buildStationRail() {
+      stationRail.innerHTML = "";
+
+      groupStationsByGenre(STATIONS).forEach(group => {
+        const section = document.createElement("div");
+        section.className = "rail-genre-section";
+
+        const header = document.createElement("div");
+        header.className = "rail-genre-label";
+        header.textContent = group.genre;
+        section.appendChild(header);
+
+        group.stations.forEach(s => section.appendChild(buildStationRow(s, s.idx)));
+        stationRail.appendChild(section);
+      });
+    }
+
+    // Sync the left-rail list's highlighted row with the active station —
+    // matched by dataset.idx (station identity), since a multi-genre station
+    // only ever renders once, but position in the flattened list of rows no
+    // longer equals STATIONS index once rows are grouped into sections.
+    function updateStationRailState(idx) {
+      stationRail.querySelectorAll(".station-row").forEach(row => {
+        row.classList.toggle("active", row.dataset.idx === String(idx));
+      });
+    }
+
+    // ── Build station carousel ────────────────────────────────────────────────
+    // GTA-6 style scrolling carousel, now in the main deck next to cover art.
+    // Each station gets a full-width slide with large artwork. Slides are
+    // built in the same genre-grouped order as the left rail (not raw
+    // STATIONS order), so CAROUSEL_ORDER[position] is the STATIONS index
+    // actually rendered at that DOM position — every function below that
+    // steps through slide positions (scroll offset, prev/next, dots) goes
+    // through this mapping to land on the right station.
+    function buildCarousel() {
+      stationsList.innerHTML = "";
+      carouselDots.innerHTML = "";
+      CAROUSEL_ORDER = [];
+
+      groupStationsByGenre(STATIONS).forEach(group => {
+        group.stations.forEach(s => {
+          const idx = s.idx;
+          CAROUSEL_ORDER.push(idx);
+
+          // Create slide
+          const slide = document.createElement("div");
+          slide.className = "carousel-slide";
+          slide.dataset.idx = idx;
+
+          // Logo or placeholder
+          if (s.logo) {
+            const img = document.createElement("img");
+            img.className = "carousel-logo" + logoBackgroundClass(s.logoBackground);
+            img.src = s.logo;
+            img.alt = s.name;
+            img.onerror = () => {
+              const placeholder = document.createElement("div");
+              placeholder.className = "carousel-logo-placeholder";
+              placeholder.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>';
+              img.replaceWith(placeholder);
+            };
+            slide.appendChild(img);
+          } else {
+            const placeholder = document.createElement("div");
+            placeholder.className = "carousel-logo-placeholder";
+            placeholder.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>';
+            slide.appendChild(placeholder);
+          }
+
+          // Station name
+          const name = document.createElement("span");
+          name.className = "carousel-name";
+          name.textContent = s.name;
+          slide.appendChild(name);
+
+          // Genre badges
+          if (s.genres && s.genres.length) {
+            const genres = document.createElement("div");
+            genres.className = "carousel-genres";
+            s.genres.forEach(g => {
+              const badge = document.createElement("span");
+              badge.className = "carousel-genre-badge";
+              badge.textContent = g;
+              genres.appendChild(badge);
+            });
+            slide.appendChild(genres);
+          }
+
+          slide.addEventListener("click", () => selectStation(idx));
+          stationsList.appendChild(slide);
+
+          // Create dot indicator
+          const dot = document.createElement("button");
+          dot.className = "carousel-dot";
+          dot.dataset.idx = idx;
+          dot.setAttribute("aria-label", `Go to ${s.name}`);
+          dot.addEventListener("click", (e) => {
+            e.stopPropagation();
+            scrollToStation(idx);
+          });
+          carouselDots.appendChild(dot);
+        });
+      });
+
+      // Set up scroll listener to update active state on swipe
+      stationsList.addEventListener("scroll", handleCarouselScroll, { passive: true });
+    }
+
+    // Scroll carousel to a specific station, given its STATIONS index.
+    function scrollToStation(idx) {
+      const position = CAROUSEL_ORDER.indexOf(idx);
+      if (position < 0) return;
+      const slide = stationsList.children[position];
+      if (slide) {
+        slide.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        updateCarouselState(idx);
+      }
+    }
+
+    // Update dots, genre indicator, and visual state for the given STATIONS index.
+    function updateCarouselState(idx) {
+      if (idx < 0 || idx >= STATIONS.length) return;
+      carouselIdx = idx;  // remember the centred slide so Play can start it after a swipe
+      const s = STATIONS[idx];
+      const position = CAROUSEL_ORDER.indexOf(idx);
+
+      // Update dots
+      carouselDots.querySelectorAll(".carousel-dot").forEach((dot, i) => {
+        dot.classList.toggle("active", i === position);
+      });
+
+      // Update genre indicator
+      carouselGenre.textContent = s.genres?.length ? s.genres[0] : "Radio";
+    }
+
+    // Handle scroll-snap to detect which slide is centered
+    let scrollTimeout = null;
+    function handleCarouselScroll() {
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        const scrollLeft = stationsList.scrollLeft;
+        const slideWidth = stationsList.offsetWidth;
+        const visiblePosition = Math.round(scrollLeft / slideWidth);
+        const stationIdx = CAROUSEL_ORDER[visiblePosition];
+        if (stationIdx != null) {
+          updateCarouselState(stationIdx);
+        }
+      }, 50);
+    }
+
+    // Carousel navigation buttons — step by DOM position (the order slides
+    // actually scroll in), then resolve back to a STATIONS index to play.
+    carouselPrev.addEventListener("click", () => {
+      const scrollLeft = stationsList.scrollLeft;
+      const slideWidth = stationsList.offsetWidth;
+      const currentPosition = Math.round(scrollLeft / slideWidth);
+      const newPosition = Math.max(0, currentPosition - 1);
+      const newIdx = CAROUSEL_ORDER[newPosition];
+      if (newIdx == null) return;
+      scrollToStation(newIdx);
+      selectStation(newIdx);
+    });
+
+    carouselNext.addEventListener("click", () => {
+      const scrollLeft = stationsList.scrollLeft;
+      const slideWidth = stationsList.offsetWidth;
+      const currentPosition = Math.round(scrollLeft / slideWidth);
+      const newPosition = Math.min(CAROUSEL_ORDER.length - 1, currentPosition + 1);
+      const newIdx = CAROUSEL_ORDER[newPosition];
+      if (newIdx == null) return;
+      scrollToStation(newIdx);
+      selectStation(newIdx);
+    });
+
+    // Keyboard navigation for carousel (arrow keys when not in input) — same
+    // DOM-position stepping as the prev/next buttons, so arrow keys traverse
+    // stations in the same genre-grouped order the carousel scrolls in.
+    document.addEventListener("keydown", e => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (document.querySelector("dialog[open]")) return;  // arrows behind the open help dialog would silently retune
+      if (activeIdx < 0) return;
+      const currentPosition = CAROUSEL_ORDER.indexOf(activeIdx);
+      if (e.code === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+        const newIdx = CAROUSEL_ORDER[Math.max(0, currentPosition - 1)];
+        if (newIdx == null) return;
+        scrollToStation(newIdx);
+        selectStation(newIdx);
+      }
+      if (e.code === "ArrowRight" && !e.ctrlKey && !e.metaKey) {
+        const newIdx = CAROUSEL_ORDER[Math.min(CAROUSEL_ORDER.length - 1, currentPosition + 1)];
+        if (newIdx == null) return;
+        scrollToStation(newIdx);
+        selectStation(newIdx);
+      }
+    });
+
+    async function loadStations() {
+      try {
+        STATIONS = await fetch("/api/stations").then(r => r.json());
+        buildCarousel();
+        buildStationRail();
+      } catch {
+        stationsList.innerHTML =
+          '<span class="stations-error">Could not load stations — is the backend running?</span>';
+        carouselGenre.textContent = "Error";
+      }
+    }
+
+    function selectStation(idx) {
+      if (idx === activeIdx) {
+        if (!playing) startPlay(); else stopPlay();
+        return;
+      }
+      activeIdx = idx;
+      const s = STATIONS[idx];
+
+      // Update carousel slide states — matched by dataset.idx (station
+      // identity), since slide DOM position no longer equals STATIONS index
+      // once slides are grouped by genre (see CAROUSEL_ORDER).
+      stationsList.querySelectorAll(".carousel-slide").forEach(slide => {
+        slide.classList.toggle("active", slide.dataset.idx === String(idx));
+      });
+      updateStationRailState(idx);
+
+      // Scroll carousel to selected station and update indicators
+      scrollToStation(idx);
+      updateCarouselState(idx);
+
+      // Update hero heading + nav
+      heroStation.innerHTML = s.logo
+        ? `<img class="hero-station-logo${logoBackgroundClass(s.logoBackground)}" src="${s.logo}" alt="${s.name}" onerror="this.replaceWith(Object.assign(document.createElement('span'), {textContent: '${s.name}'}))">`
+        : `<span>${s.name}</span>`;
+
+      // Update nav + stats — show what's known statically first (mainly for
+      // HLS stations, which never get live stream_info back from the API);
+      // fetchNowPlaying() overwrites with real data from the stream's own
+      // headers once the first poll lands, for any station.
+      navStationName.textContent = s.name;
+      statStation.textContent    = s.name;
+      // Rights-holder credit from stations.json. textContent, not innerHTML:
+      // it's display text and never needs markup.
+      heroAttribution.textContent   = s.attribution || "";
+      heroAttribution.style.display = s.attribution ? "" : "none";
+      statFormat.textContent     = s.format     || "—";
+      statBitrate.textContent    = s.bitrate    || "—";
+      statSampleRate.textContent = s.sampleRate || "—";
+      navListeners.style.display = "none";
+      listenerStat.textContent   = "—";
+
+      // Clear track info and poll — every station now has *some* track source.
+      // Non-HLS stations read the broadcaster's own ICY title (near-instant);
+      // HLS stations have no metadata at all, so the server captures ~10s of
+      // segments and fingerprints them, which is why they get their own
+      // placeholder — "Reading stream info…" would misdescribe a ~15s wait.
+      clearTrackInfo();
+      resetSpotifySave();
+      resetShazamBtn();
+      trackPlaceholder.style.display = "";
+      trackPlaceholder.textContent   = isHls(s) ? "Identifying track…" : "Reading stream info…";
+      fetchNowPlaying();
+      // "On air since" is a hand-noted fact we only have for Pure Ibiza —
+      // can't generalize it to stations we don't know the start time of.
+      if (s.name === "Pure Ibiza Radio") {
+        updateUptimeStat();
+      } else {
+        uptimeStat.textContent = "—";
+      }
+
+      fetchSimilarStations(s.name);
+
+      // Start playback — the jingle covers the silent buffering gap.
+      startTuning();
+      stopPlay();
+      setTimeout(startPlay, 80);
+    }
+
+    // ── Stream control ────────────────────────────────────────────────────────
+    function isHls(station) { return station.url.includes(".m3u8"); }
+
+    function destroyHls() {
+      if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+    }
+
+    function startPlay() {
+      if (activeIdx < 0) return;
+      clearTimeout(retryTimer);
+      hideError();
+      destroyHls();
+      const url = STATIONS[activeIdx].url;
+      setStatus("buffering");
+
+      if (url.includes(".m3u8")) {
+        if (Hls.isSupported()) {
+          hlsInstance = new Hls({ lowLatencyMode: true });
+          hlsInstance.loadSource(url);
+          hlsInstance.attachMedia(audio);
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+            audio.play().catch(err => { console.error(err); handleError("Could not start stream."); });
+          });
+          hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) handleError("HLS stream error.");
+          });
+        } else if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+          // Safari native HLS
+          audio.src = url;
+          audio.play().catch(err => { console.error(err); handleError("Could not start stream."); });
+        } else {
+          handleError("HLS not supported in this browser.");
+        }
+      } else {
+        audio.src = url;
+        audio.play().catch(err => { console.error(err); handleError("Could not start stream."); });
+      }
+    }
+
+    function stopPlay() {
+      applyListen({ type: "stop" });  // every deliberate stop and every station switch passes through here
+      playing = false;
+      clearTimeout(retryTimer);
+      destroyHls();
+      audio.pause();
+      audio.src = "";
+      setStatus("stopped");
+      stopMeterAnimation();
+    }
+
+    function handleError(msg) {
+      if (retries < MAX_RETRIES) {
+        retries++;
+        showError(`${msg} Retrying (${retries}/${MAX_RETRIES})…`);
+        setStatus("reconnecting");
+        retryTimer = setTimeout(() => {
+          audio.src = STATIONS[activeIdx].url;
+          audio.play().catch(() => handleError(msg));
+        }, RETRY_DELAY * retries);
+      } else {
+        showError("Stream unavailable. Please try again later.");
+        applyListen({ type: "error-final" });  // retries exhausted: the listen is over even though stopPlay() never ran
+        setStatus("stopped"); retries = 0;
+      }
+    }
+
+    // ── UI helpers ────────────────────────────────────────────────────────────
+    function setStatus(state) {
+      playBtn.classList.toggle("buffering", state === "buffering" || state === "reconnecting");
+      playerStatus.className = "status-label" + (state === "live" ? " live" : "");
+      const labels = { stopped:"Stopped", buffering:"Connecting…", live:"● Live", reconnecting:"Reconnecting…" };
+      playerStatus.textContent = labels[state] ?? state;
+      iconPlay.style.display  = (state === "live" || state === "buffering" || state === "reconnecting") ? "none" : "";
+      iconPause.style.display = state === "live" ? "" : "none";
+      if (state !== "live") playerUptime.textContent = "";
+    }
+
+    function showError(msg) { errorMsg.textContent = msg; errorBanner.classList.add("visible"); }
+    function hideError()    { errorBanner.classList.remove("visible"); }
+
+    // Cover tile placeholder — shown whenever there's no cover image to
+    // display, with text explaining why: still identifying the stream, or
+    // identification finished but genuinely has no artwork for this track.
+    function showCoverPlaceholder(text) {
+      coverPlaceholder.style.display = "";
+      coverPlaceholderText.textContent = text;
+    }
+    function hideCoverPlaceholder() {
+      coverPlaceholder.style.display = "none";
+    }
+
+    function clearTrackInfo() {
+      heroTrackInfo.style.display = "none";
+      showCoverPlaceholder("Analysing stream…");
+      // Drops the Genius href too, so last station's song can't come back as a
+      // live link if the block is ever shown before a new title lands.
+      setHeroTitle("", "");
+      heroCover.style.display = "none";
+      heroCover.src = "";
+      heroSource.style.display = "none";
+      heroArtSource.style.display = "none";
+      heroHeard.style.display  = "none";
+      infoTitle.textContent    = "—";
+      infoAlbum.textContent    = "";
+    }
+
+    // ── Song title -> Genius ──────────────────────────────────────────────────
+    // Genius has no keyless "give me the page for this song" endpoint, so the
+    // link goes to its own search page with the query pre-filled — the song is
+    // the top result for every track checked. Version suffixes are dropped
+    // ("Closer (Extended Mix)" -> "Closer"): Genius indexes *songs*, not
+    // releases, and the remix name is exactly the token that makes the search
+    // miss. Same reasoning as spotify.py's _core_title, one layer up.
+    // Mirrored into static/utils.js for the Vitest suite.
+    // Only the *primary* artist goes into the query. Measured against Genius's
+    // own search with real station credits: the full multi-artist string
+    // ("JOEL CORRY x DAVID GUETTA x BRYSON TILLER") returned no song at all for
+    // 3 of 5 tracks, while the primary alone got 4 of 5 exactly right. "&" and
+    // "and" are deliberately *not* separators — they sit inside band names
+    // constantly (Hercules & Love Affair, Simon & Garfunkel) and Genius
+    // resolves a genuine "&" collab anyway (CamelPhat & ARTBAT -> correct).
+    // Truncating a real name on the ones that remain is harmless: "Earth
+    // September" and "Man Raise Your Flag" both still return the right song,
+    // because the title carries the search.
+    const GENIUS_ARTIST_SEP = /\s+(?:x|vs\.?|feat\.?|ft\.?|featuring|with)\s+|,\s*/i;
+
+    function geniusSearchUrl(artist, title) {
+      const track = String(title || "").replace(/[([][^)\]]*[)\]]/g, " ").split(" - ")[0].trim();
+      if (!track) return "";                      // no song -> nothing to link to
+      const who = String(artist || "").split(GENIUS_ARTIST_SEP)[0].trim();
+      const q = `${who} ${track}`.replace(/\s+/g, " ").trim();
+      // encodeURIComponent, not raw interpolation: titles carry &, ?, # and +
+      // routinely, and each of those means something else in a query string.
+      return `https://genius.com/search?q=${encodeURIComponent(q)}`;
+    }
+
+    // The hero title doubles as that link. An <a> with no href renders as plain
+    // text and isn't focusable, so *removing* the attribute — rather than
+    // pointing it at "" — is what keeps the placeholder state from being a dead
+    // link. heroTitle.textContent still returns the bare title, which the
+    // Spotify save button reads back.
+    function setHeroTitle(artist, title) {
+      heroTitle.textContent = title || "";
+      const url = geniusSearchUrl(artist, title);
+      if (url) heroTitle.href = url;
+      else     heroTitle.removeAttribute("href");
+    }
+
+    // ── Name this track (manual Shazam) ───────────────────────────────────────
+    // This used to be a plain link to shazam.com's *homepage*. The user landed
+    // there, clicked Shazam's mic button, and Shazam listened through the
+    // device microphone — so it identified whatever the room could hear. That
+    // meant it needed speakers rather than headphones, needed mic permission,
+    // was wrong if anyone was talking, and fed nothing back into the app.
+    //
+    // The server already fingerprints stream audio directly
+    // (shazam_fallback.py, the same path the automatic fallback uses), so the
+    // button now triggers that instead: one click, no new tab, no microphone,
+    // and it hears the actual stream rather than the room. Once a track is
+    // identified the button turns into a deep link to *that track* on Shazam —
+    // which is where the original link was trying to get to anyway.
+    function resetShazamBtn() {
+      shazamBtn.dataset.state = "idle";
+      delete shazamBtn.dataset.shazamUrl;
+      shazamLabel.textContent = "Name this track";
+    }
+
+    // Paint the result immediately rather than waiting up to 20s for the next
+    // poll. The server primed its Shazam cache, so that poll will render the
+    // same track through the normal path and persist it.
+    function showIdentifiedTrack(m) {
+      trackPlaceholder.style.display = "none";
+      heroTrackInfo.style.display = "flex";
+      heroArtist.textContent = m.artist || "";
+      setHeroTitle(m.artist, m.title);
+      infoTitle.textContent  = m.title;
+      heroSource.style.display = "";
+      // /api/identify returns Shazam's own art, never Spotify's.
+      heroArtSource.style.display = "none";
+      if (m.cover_url) {
+        heroCover.src = m.cover_url;
+        heroCover.style.display = "";
+        hideCoverPlaceholder();
+      } else {
+        // Track identified, but the source gave no artwork for it — distinct
+        // from "still analysing": this is a settled result, not a wait.
+        showCoverPlaceholder("Cover art not available");
+      }
+      spotifySaveBtn.disabled = false;
+      fetchTrackStats(m.artist, m.title);
+    }
+
+    shazamBtn.addEventListener("click", async () => {
+      if (shazamBtn.dataset.state === "done") {
+        if (shazamBtn.dataset.shazamUrl) window.open(shazamBtn.dataset.shazamUrl, "_blank", "noopener");
+        return;
+      }
+      if (shazamBtn.dataset.state === "listening") return;
+      const s = STATIONS[activeIdx];
+      if (!s) return;
+
+      shazamBtn.dataset.state = "listening";
+      shazamLabel.textContent = "Listening…";
+      try {
+        const params = new URLSearchParams({ station: s.name });
+        // Visitor/session headers let the server's identify event join this visit in PostHog.
+        const resp = await fetch(`/api/identify?${params}`, { method: "POST", headers: analyticsHeaders(window.posthog) });
+        const data = await resp.json();
+        if (resp.ok && data.match) {
+          shazamBtn.dataset.state = "done";
+          if (data.match.shazam_url) shazamBtn.dataset.shazamUrl = data.match.shazam_url;
+          shazamLabel.textContent = data.match.shazam_url
+            ? `${data.match.artist} — ${data.match.title} ↗`
+            : `${data.match.artist} — ${data.match.title}`;
+          showIdentifiedTrack(data.match);
+        } else {
+          shazamBtn.dataset.state = "error";
+          // A no-match is a normal outcome (speech radio, a DJ talking over the
+          // intro), not a failure — say so plainly rather than "error".
+          shazamLabel.textContent = resp.status === 429
+            ? "Already listening…"
+            : "No match — try again";
+          setTimeout(() => { if (shazamBtn.dataset.state === "error") resetShazamBtn(); }, 4000);
+        }
+      } catch {
+        shazamBtn.dataset.state = "error";
+        shazamLabel.textContent = "Network error";
+        setTimeout(() => { if (shazamBtn.dataset.state === "error") resetShazamBtn(); }, 4000);
+      }
+    });
+
+    // ── Add to Spotify ────────────────────────────────────────────────────────
+    // Saves to the *visitor's own* Liked Songs or a playlist they pick. Sign-in runs in a popup so the
+    // stream keeps playing; a full-page redirect would reload the page and
+    // drop the station. The popup lands back on this same page, which tells
+    // us the outcome over a BroadcastChannel (same-origin only) and closes.
+    // Used BroadcastChannel, not window.opener.postMessage: Spotify's pages
+    // may set Cross-Origin-Opener-Policy, which severs window.opener once the
+    // popup has passed through them.
+    let lastSpotifyTrackKey = null;   // artist|title the button's current state applies to
+    let spotifyConnected = false;     // from /api/spotify/me; a 401 on save resets it
+    let pendingSpotifySave = null;    // {artist, title} clicked while signed out
+    const PENDING_SAVE_KEY = "spotifyPendingSave";
+    let spotifyScopesCurrent = false; // from /me; false = signed in before playlists existed
+    let spotifyPlaylists = [];        // [{id, name}] in the dropdown, minus Liked / New
+    const TARGET_KEY = "spotifyTargetPlaylist";
+
+    // Mirrors static/utils.js's LIKED_SONGS, NEW_PLAYLIST, playlistOptions,
+    // savedLabel and restoreTarget (covered by tests/js/utils.test.js) — the
+    // page can't import it (no build step). Keep the two identical.
+    const LIKED_SONGS = "";
+    let committedTarget = LIKED_SONGS;  // last real choice; a cancelled or failed "New playlist" reverts here, not to localStorage (may be empty or throw)
+    const NEW_PLAYLIST = "__new__";
+    function playlistOptions(playlists) {
+      return [
+        { value: LIKED_SONGS, label: "Liked Songs" },
+        ...playlists.map((p) => ({ value: p.id, label: p.name })),
+        { value: NEW_PLAYLIST, label: "+ New playlist…" },
+      ];
+    }
+    function savedLabel(targetName) {
+      return targetName === "Liked Songs" ? "Added ✓" : `Added to ${targetName} ✓`;
+    }
+    function restoreTarget(savedId, playlists) {
+      if (savedId === LIKED_SONGS || savedId == null) return LIKED_SONGS;
+      return playlists.some((p) => p.id === savedId) ? savedId : LIKED_SONGS;
+    }
+    const spotifyAuthChannel = "BroadcastChannel" in window ? new BroadcastChannel("spotify-auth") : null;
+
+    function resetSpotifySave() {
+      spotifySaveBtn.dataset.state = "idle";
+      spotifySaveBtn.disabled = true;
+      spotifySaveLabel.textContent = "Add to Spotify";
+      spotifyLibraryBadge.hidden = true;   // belongs to the previous track
+      lastSpotifyTrackKey = null;
+    }
+
+    function showReconnect() {
+      spotifyScopesCurrent = false;
+      spotifyTargetRow.hidden = true;
+      spotifyReconnectBtn.hidden = false;
+    }
+
+    // Fills the dropdown. Names are user-controlled (Spotify playlist names), so
+    // they go in via textContent on created options — never innerHTML.
+    function renderTargetOptions(selected) {
+      spotifyTarget.replaceChildren();
+      for (const o of playlistOptions(spotifyPlaylists)) {
+        const opt = document.createElement("option");
+        opt.value = o.value;
+        opt.textContent = o.label;
+        spotifyTarget.appendChild(opt);
+      }
+      spotifyTarget.value = selected;
+      committedTarget = spotifyTarget.value;  // read back: an id that's no longer listed falls back to the first option
+      spotifyTargetRow.hidden = false;
+    }
+
+    function rememberTarget(value) {
+      // try/catch: localStorage throws in some private-browsing modes.
+      try { localStorage.setItem(TARGET_KEY, value); } catch {}
+    }
+
+    async function loadSpotifyPlaylists() {
+      try {
+        const resp = await fetch("/api/spotify/playlists");
+        if (resp.status === 401) {
+          const d = await resp.json().catch(() => ({}));
+          if (d.detail === "reconsent") showReconnect();
+          else spotifyConnected = false;
+          return;
+        }
+        if (!resp.ok) return;   // row stays hidden; the button still saves to Liked Songs
+        const d = await resp.json();
+        spotifyPlaylists = d.playlists;
+        let saved = null;
+        try { saved = localStorage.getItem(TARGET_KEY); } catch {}
+        renderTargetOptions(restoreTarget(saved, spotifyPlaylists));
+        spotifyReconnectBtn.hidden = true;
+      } catch {}
+    }
+
+    async function refreshSpotifyStatus() {
+      try {
+        const r = await fetch("/api/spotify/me");
+        const d = r.ok ? await r.json() : { connected: false };
+        spotifyConnected = !!d.connected;
+        spotifyScopesCurrent = !!d.scopes_current;
+      } catch { return; }   // unknown = signed out; a click then offers sign-in
+      if (spotifyConnected && spotifyScopesCurrent) {
+        loadSpotifyPlaylists();
+        if (heroTitle.textContent && lastSpotifyTrackKey) checkInLibrary(heroArtist.textContent, heroTitle.textContent, lastSpotifyTrackKey);
+      } else if (spotifyConnected) {
+        showReconnect();
+      }
+    }
+
+    async function checkInLibrary(artist, title, key) {
+      try {
+        const resp = await fetch("/api/spotify/saved?" + new URLSearchParams({ artist, title }));
+        if (!resp.ok) return;
+        const d = await resp.json();
+        // Stale-response guard: a slow reply for the previous track must not badge the new one.
+        if (d.in_library === true && key === lastSpotifyTrackKey) spotifyLibraryBadge.hidden = false;
+      } catch {}   // advisory only: stay silent
+    }
+
+    function showSpotifyError(label) {
+      spotifySaveBtn.dataset.state = "error";
+      spotifySaveLabel.textContent = label;
+      setTimeout(() => {
+        if (spotifySaveBtn.dataset.state === "error") {
+          // Back to idle but still clickable: the track hasn't changed.
+          spotifySaveBtn.dataset.state = "idle";
+          spotifySaveLabel.textContent = "Add to Spotify";
+        }
+      }, 4000);
+    }
+
+    async function saveToSpotify(artist, title) {
+      spotifySaveBtn.dataset.state = "saving";
+      spotifySaveLabel.textContent = "Adding…";
+      // Read now: the visitor may change the dropdown while the request is in flight.
+      const target = spotifyTarget.value;
+      const targetName = spotifyTarget.selectedOptions[0]?.textContent || "Liked Songs";
+      const toPlaylist = target && target !== NEW_PLAYLIST;
+      try {
+        const resp = await fetch("/api/spotify/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...analyticsHeaders(window.posthog) },  // same visitor link as identify
+          body: JSON.stringify({ artist, title, ...(toPlaylist ? { playlist_id: target } : {}) }),
+        });
+        if (resp.status === 401) {
+          const d = await resp.json().catch(() => ({}));
+          if (d.detail === "reconsent") {
+            showReconnect();
+            showSpotifyError("Enable playlists first");
+            return;
+          }
+          // Signed out, or the visitor revoked access in Spotify. The next
+          // click opens the sign-in popup.
+          spotifyConnected = false;
+          showSpotifyError("Sign in to Spotify");
+          return;
+        }
+        if (resp.status === 403) {
+          // Development Mode: only allowlisted accounts (max 5) may use the app.
+          showSpotifyError("Not on allowlist");
+          return;
+        }
+        const data = await resp.json();
+        if (resp.ok) {
+          spotifySaveBtn.dataset.state = "done";
+          spotifySaveBtn.dataset.spotifyUrl = data.spotify_url;
+          spotifySaveLabel.textContent = savedLabel(targetName);
+          // Saving to Liked Songs makes the library badge true by definition.
+          if (!toPlaylist) spotifyLibraryBadge.hidden = false;
+        } else {
+          showSpotifyError(data.detail || "Couldn't add");
+        }
+      } catch {
+        showSpotifyError("Network error");
+      }
+    }
+
+    function startSpotifySignIn(artist, title) {
+      // artist/title are null for "Enable playlists": sign in again, save nothing.
+      pendingSpotifySave = { artist, title };
+      const popup = window.open("/api/spotify/login", "spotify-login", "popup,width=480,height=720");
+      if (!popup) {
+        // Popup blocked: sign in in this tab instead. Only this path stashes
+        // the track in sessionStorage. A popup starts with a *copy* of its
+        // opener's sessionStorage, so stashing before window.open would make
+        // the popup finish the save as well and add the track twice.
+        try { sessionStorage.setItem(PENDING_SAVE_KEY, JSON.stringify(pendingSpotifySave)); } catch {}
+        window.location.assign("/api/spotify/login");
+        return;
+      }
+      // Left "idle", not "saving": if the visitor closes the popup without
+      // finishing, a second click must still work (it refocuses or reopens
+      // the same named popup). Watching popup.closed isn't reliable here:
+      // once COOP severs the link, the popup reads as closed while still open.
+      if (title) spotifySaveLabel.textContent = "Waiting for Spotify…";
+    }
+
+    function finishSpotifySignIn(outcome) {
+      const pending = pendingSpotifySave;
+      pendingSpotifySave = null;
+      try { sessionStorage.removeItem(PENDING_SAVE_KEY); } catch {}
+      if (outcome === "connected") {
+        spotifyConnected = true;
+        refreshSpotifyStatus();   // new row carries the new scopes: loads the playlists
+        if (pending && pending.title) saveToSpotify(pending.artist, pending.title);
+        return;
+      }
+      const labels = { denied: "Sign-in cancelled", unavailable: "Spotify not set up" };
+      showSpotifyError(labels[outcome] || "Sign-in failed");
+    }
+
+    spotifySaveBtn.addEventListener("click", () => {
+      if (spotifySaveBtn.dataset.state === "done") {
+        if (spotifySaveBtn.dataset.spotifyUrl) window.open(spotifySaveBtn.dataset.spotifyUrl, "_blank", "noopener");
+        return;
+      }
+      if (spotifySaveBtn.dataset.state === "saving") return;
+
+      const artist = heroArtist.textContent, title = heroTitle.textContent;
+      if (!title) return;
+
+      // No await before window.open: browsers block popups that aren't opened
+      // inside the click itself, which is why sign-in state is fetched up front.
+      if (spotifyConnected) saveToSpotify(artist, title);
+      else startSpotifySignIn(artist, title);
+    });
+
+    spotifyAuthChannel?.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "spotify-auth") finishSpotifySignIn(e.data.outcome);
+    });
+
+    // Landed back from Spotify with ?spotify=<outcome>: either we are the popup
+    // (report and close) or the popup was blocked and this tab did the sign-in.
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const outcome = params.get("spotify");
+      if (!outcome) return;
+      // Strip the flag so a reload doesn't replay it.
+      params.delete("spotify");
+      const rest = params.toString();
+      history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+      spotifyAuthChannel?.postMessage({ type: "spotify-auth", outcome });
+      // Only closes a window a script opened, i.e. the popup; in the
+      // fallback tab it is a no-op and the code below finishes the save.
+      window.close();
+      try { pendingSpotifySave = JSON.parse(sessionStorage.getItem(PENDING_SAVE_KEY) || "null"); } catch {}
+      finishSpotifySignIn(outcome);
+    })();
+
+    refreshSpotifyStatus();
+
+    // Runs synchronously in the click so the popup isn't blocked (see startSpotifySignIn).
+    spotifyReconnectBtn.addEventListener("click", () => startSpotifySignIn(null, null));
+
+    spotifyTarget.addEventListener("change", async () => {
+      const previous = committedTarget;
+      if (spotifyTarget.value === NEW_PLAYLIST) {
+        const name = window.prompt("Name for the new playlist")?.trim();
+        if (!name) { spotifyTarget.value = previous; return; }
+        try {
+          const resp = await fetch("/api/spotify/playlists", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name }),
+          });
+          if (resp.status === 401) {
+            const d = await resp.json().catch(() => ({}));
+            spotifyTarget.value = previous;
+            if (d.detail === "reconsent") { showReconnect(); showSpotifyError("Enable playlists first"); }   // same wording as the save path
+            else { spotifyConnected = false; showSpotifyError("Sign in to Spotify"); }   // signed out or revoked: next click opens sign-in
+            return;
+          }
+          if (!resp.ok) throw new Error(String(resp.status));
+          const created = await resp.json();
+          spotifyPlaylists.push({ id: created.id, name: created.name });
+          renderTargetOptions(created.id);
+          rememberTarget(created.id);
+        } catch {
+          renderTargetOptions(previous);
+          showSpotifyError("Couldn't create playlist");
+        }
+        return;
+      }
+      committedTarget = spotifyTarget.value;
+      rememberTarget(spotifyTarget.value);
+      // A new target means "Added ✓" no longer applies: let the same track be added again.
+      if (spotifySaveBtn.dataset.state === "done" && heroTitle.textContent) {
+        spotifySaveBtn.dataset.state = "idle";
+        spotifySaveLabel.textContent = "Add to Spotify";
+        delete spotifySaveBtn.dataset.spotifyUrl;
+      }
+    });
+
+    // ── Audio events ──────────────────────────────────────────────────────────
+    audio.addEventListener("playing", () => {
+      playing = true; retries = 0; hideError(); setStatus("live");
+      endTuning();
+      applyListen({ type: "playing", station: activeStationName() });  // no-op after a rebuffer or retry: the listen is already open
+      sessionStart = Date.now();
+      clearInterval(uptimeInterval);
+      uptimeInterval = setInterval(() => {
+        const s   = Math.floor((Date.now() - sessionStart) / 1000);
+        const h   = Math.floor(s / 3600);
+        const m   = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        playerUptime.textContent = h > 0
+          ? `${h}h ${m}m listening`
+          : `${m}:${String(sec).padStart(2,"0")} listening`;
+      }, 1000);
+      animateEqualizer();
+    });
+    // Close the listen here too: media keys, headset buttons and phone calls pause the element without going
+    // through stopPlay(), and the listen must close then, or a resume hours later extends it.
+    // After stopPlay() it is already closed, so this is a no-op there.
+    audio.addEventListener("pause",   () => { applyListen({ type: "pause" }); playing = false; clearInterval(uptimeInterval); stopMeterAnimation(); });
+    audio.addEventListener("ended",   () => { applyListen({ type: "ended" }); playing = false; setStatus("stopped"); clearInterval(uptimeInterval); stopMeterAnimation(); });
+    audio.addEventListener("waiting", () => { if (playing) setStatus("buffering"); });
+    audio.addEventListener("error",   () => { if (playing) handleError("Stream error."); });
+
+    // ── Play button + spacebar ────────────────────────────────────────────────
+    playBtn.addEventListener("click", () => {
+      // Nothing selected yet (typical on mobile: users swipe, not tap): tune to the centred slide,
+      // else the first carousel station. selectStation() starts playback itself.
+      if (activeIdx < 0) {
+        const fallback = carouselIdx >= 0 ? carouselIdx : (CAROUSEL_ORDER[0] ?? -1);
+        if (fallback >= 0) selectStation(fallback);
+        return;
+      }
+      if (!playing) startPlay(); else stopPlay();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space" && e.target === document.body) {
+        e.preventDefault();
+        if (activeIdx < 0) return;
+        if (!playing) startPlay(); else stopPlay();
+      }
+    });
+
+    // ── Volume ────────────────────────────────────────────────────────────────
+    function syncVolSlider() {
+      const v = muted ? 0 : audio.volume;
+      volSlider.value = v;
+      volSlider.style.setProperty("--vol-pct", (v * 100) + "%");
+    }
+    volSlider.addEventListener("input", () => {
+      const v = parseFloat(volSlider.value);
+      audio.volume = v; prevVol = v || prevVol;
+      muted = v === 0;
+      volIconOn.style.display  = muted ? "none" : "";
+      volIconOff.style.display = muted ? "" : "none";
+      volSlider.style.setProperty("--vol-pct", (v * 100) + "%");
+    });
+    muteBtn.addEventListener("click", () => {
+      muted = !muted; audio.volume = muted ? 0 : prevVol;
+      if (muted) tuneSfx.pause();   // a mid-jingle mute should silence the jingle too
+      volIconOn.style.display  = muted ? "none" : "";
+      volIconOff.style.display = muted ? "" : "none";
+      syncVolSlider();
+    });
+    audio.volume = 0.8; syncVolSlider();
+
+    // ── On-air uptime (Pure Ibiza stream start) ───────────────────────────────
+    function updateUptimeStat() {
+      const ms = Date.now() - PURE_IBIZA_START.getTime();
+      const d  = Math.floor(ms / 86400000);
+      const h  = Math.floor((ms % 86400000) / 3600000);
+      const m  = Math.floor((ms % 3600000) / 60000);
+      uptimeStat.textContent = d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
+    }
+    setInterval(updateUptimeStat, 60_000);
+
+    // ── Stream info now-playing (ICY StreamTitle, any non-HLS station) ────────
+    // No AcoustID/audio-fingerprinting anymore — this just reads whatever the
+    // broadcaster itself announces via in-band ICY metadata. Simpler and more
+    // reliable, but it's only ever as accurate as what the station sends: some
+    // report the real track, some just their own station/show name — either
+    // way it's honest "stream info", not a guess.
+    async function fetchNowPlaying() {
+      const s = STATIONS[activeIdx];
+      if (!s) return;
+      try {
+        // Station name only — the server resolves the stream URL itself from
+        // stations.json. See the STATIONS comment at the top of this script.
+        const params = new URLSearchParams({ station: s.name });
+        const data = await fetch(`/api/now-playing?${params}`).then(r => r.json());
+
+        const c  = data.current;
+        const si = data.stream_info || {};
+
+        // Stream stats: live data from the stream's own headers overrides the
+        // static per-station fallback set at selection time (mainly relevant
+        // for stations we didn't hardcode format/bitrate for).
+        if (si.format)      statFormat.textContent     = si.format;
+        if (si.bitrate)     statBitrate.textContent     = si.bitrate + " kbps";
+        if (si.sample_rate) statSampleRate.textContent  = (si.sample_rate / 1000) + " kHz";
+        if (si.listeners != null) {
+          navListeners.style.display = "";
+          listenerCount.textContent  = si.listeners.toLocaleString();
+          listenerStat.textContent   = si.listeners.toLocaleString();
+        }
+
+        if (c?.title) {
+          trackPlaceholder.style.display = "none";
+          heroTrackInfo.style.display = "flex";
+          heroArtist.textContent  = c.artist || "";
+          setHeroTitle(c.artist, c.title);
+          infoTitle.textContent   = c.title;
+          infoAlbum.textContent   = c.album || s.name;
+
+          if (c.cover_url) {
+            heroCover.src = c.cover_url;
+            heroCover.style.display = "";
+            hideCoverPlaceholder();
+          } else {
+            heroCover.style.display = "none";
+            heroCover.src = "";
+            // Track identified, but this source gave no artwork for it.
+            showCoverPlaceholder("Cover art not available");
+          }
+          // Shazam is only ever a fallback for stations whose own ICY
+          // metadata gave nothing — worth flagging, since it's a guess from
+          // a ~10s audio sample rather than the broadcaster's own announcement.
+          heroSource.style.display = c.source === "shazam" ? "" : "none";
+          // Spotify's Developer Policy wants its artwork attributed wherever
+          // it's shown; the server says which source the cover came from.
+          heroArtSource.style.display = c.cover_url && c.cover_source === "spotify" ? "" : "none";
+
+          // New track (or first one this station selection) -> reset the
+          // Spotify button so "Added ✓" from a previous song doesn't linger.
+          const key = `${c.artist}|${c.title}`;
+          if (key !== lastSpotifyTrackKey) {
+            resetSpotifySave();
+            resetShazamBtn();
+            lastSpotifyTrackKey = key;
+            spotifySaveBtn.disabled = false;
+            if (spotifyConnected && spotifyScopesCurrent) checkInLibrary(c.artist, c.title, key);
+            // Once per track change, not per poll — the row for this play has
+            // just been persisted, so the count includes it.
+            fetchTrackStats(c.artist, c.title);
+          }
+        } else {
+          trackPlaceholder.style.display = "";
+          // A poll has completed and produced no track. That's a real state for
+          // any station, not just HLS: Shazam legitimately finds nothing on
+          // speech radio, between tracks, or over a DJ talkover, and the server
+          // now clears a track that nothing has confirmed for
+          // CURRENT_TRACK_TTL rather than leaving a stale guess on screen.
+          // "Reading stream info…" would be a lie once we've read it and there
+          // was nothing — that wording belongs only to the pre-first-poll
+          // window set in selectStation().
+          trackPlaceholder.textContent = "Now playing live";
+          showCoverPlaceholder("Analysing stream…");
+        }
+      } catch {}
+    }
+    setInterval(fetchNowPlaying, 20_000);
+
+    // ── "Heard this before" ───────────────────────────────────────────────────
+    // played_tracks holds every track this app has seen play on any station, so
+    // a repeat is worth surfacing. Called on track change only.
+    function ordinal(n) {
+      const teens = n % 100;
+      if (teens >= 11 && teens <= 13) return `${n}th`;
+      return `${n}${["th", "st", "nd", "rd"][n % 10] || "th"}`;
+    }
+
+    async function fetchTrackStats(artist, title) {
+      heroHeard.style.display = "none";
+      if (!artist || !title) return;
+      try {
+        const params = new URLSearchParams({ artist, title });
+        const s = await fetch(`/api/track-stats?${params}`).then(r => r.json());
+        // The play just persisted is included, so plays === 1 means "first
+        // time" — nothing worth saying.
+        if (!s.plays || s.plays < 2) return;
+        const when = s.first_heard
+          ? new Date(s.first_heard).toLocaleDateString(undefined, { day: "numeric", month: "short" })
+          : null;
+        heroHeard.textContent = (when && s.first_station)
+          ? `${ordinal(s.plays)} play · first heard ${when} on ${s.first_station}`
+          : `${ordinal(s.plays)} play`;
+        heroHeard.style.display = "";
+      } catch {}
+    }
+
+    // ── Similar stations ──────────────────────────────────────────────────────
+    // 25 stations in a flat picker gives no clue which are alike. The server
+    // scores overlap by artist (see /api/similar-stations) from listening
+    // history, so these suggestions get better the more the app is used.
+    async function fetchSimilarStations(name) {
+      stationsSimilar.style.display = "none";
+      similarGrid.replaceChildren();
+      try {
+        // 3 for the compact side panel
+        const params = new URLSearchParams({ station: name, limit: "3" });
+        const data = await fetch(`/api/similar-stations?${params}`).then(r => r.json());
+        if (!data.similar || !data.similar.length) return;
+
+        data.similar.forEach(sim => {
+          const card = document.createElement("button");
+          card.className = "similar-card";
+
+          // textContent rather than innerHTML throughout: artist names reach
+          // this from broadcaster ICY metadata, which is third-party input we
+          // don't control and must not inject as markup.
+          const nameEl = document.createElement("span");
+          nameEl.className = "similar-name";
+          nameEl.textContent = sim.station;
+
+          const whyEl = document.createElement("span");
+          whyEl.className = "similar-why";
+          const plural = sim.shared_artists === 1 ? "artist" : "artists";
+          whyEl.textContent =
+            `${sim.shared_artists} shared ${plural}`;
+          // The full list still lives in the tooltip — the visible line is
+          // clamped to two rows and long artist names overflow it easily.
+          card.dataset.tip = `${sim.shared_artists} shared ${plural} · ${sim.examples.join(", ")}`;
+
+          card.append(nameEl, whyEl);
+          card.addEventListener("click", () => {
+            const idx = STATIONS.findIndex(x => x.name === sim.station);
+            if (idx >= 0) selectStation(idx);
+          });
+          similarGrid.appendChild(card);
+        });
+        stationsSimilar.style.display = "";
+      } catch {}
+    }
+
+    // ── Tooltips ([data-tip]) ─────────────────────────────────────────────────
+    // Mirrored from static/utils.js (tooltipPosition) — keep both in sync.
+    function tooltipPosition(anchor, tip, viewport, gap = 8) {
+      const placement = anchor.top - tip.height - gap >= gap ? "above" : "below";
+      const top = placement === "above" ? anchor.top - tip.height - gap : anchor.bottom + gap;
+      const centred = anchor.left + anchor.width / 2 - tip.width / 2;
+      const left = Math.min(Math.max(centred, gap), viewport.width - tip.width - gap);
+      return { top, left, placement };
+    }
+    const tooltipEl = document.getElementById("tooltip");
+    let tipTimer = null;
+    function showTip(target) {
+      tooltipEl.textContent = target.dataset.tip;
+      tooltipEl.classList.add("visible");  // visible first: the tip must be laid out before it can be measured
+      const pos = tooltipPosition(target.getBoundingClientRect(),
+        { width: tooltipEl.offsetWidth, height: tooltipEl.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight });
+      tooltipEl.style.top = `${pos.top}px`;
+      tooltipEl.style.left = `${pos.left}px`;
+    }
+    function hideTip() { clearTimeout(tipTimer); tooltipEl.classList.remove("visible"); }
+    // Delegated on document, not per element: station rows and similar cards are built later by JS.
+    document.addEventListener("pointerover", e => {
+      // Touch has no hover; a tap would flash the tip over the very control being pressed.
+      if (e.pointerType !== "mouse") return;
+      const target = e.target.closest("[data-tip]");
+      if (!target) return;
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => showTip(target), 350);  // short delay so sweeping the mouse across the console doesn't strobe tips
+    });
+    document.addEventListener("pointerout", e => {
+      const target = e.target.closest("[data-tip]");
+      // Moving between children of the same anchor fires pointerout too; only hide when leaving the anchor.
+      if (target && !target.contains(e.relatedTarget)) hideTip();
+    });
+    // Keyboard users get the same hint on focus; :focus-visible skips focus that came from a mouse click.
+    document.addEventListener("focusin", e => {
+      const target = e.target.closest("[data-tip]");
+      if (target && target.matches(":focus-visible")) showTip(target);
+    });
+    document.addEventListener("focusout", hideTip);
+    window.addEventListener("scroll", hideTip, { passive: true, capture: true });  // capture: scrolls inside the rail don't bubble
+
+    // ── Help dialog ───────────────────────────────────────────────────────────
+    const helpDialog = document.getElementById("helpDialog");
+    const HELP_SEEN_KEY = "afterhours.helpSeen";
+    function openHelp() { hideTip(); if (!helpDialog.open) helpDialog.showModal(); }
+    document.getElementById("helpBtn").addEventListener("click", openHelp);
+    document.addEventListener("keydown", e => {
+      if (e.key !== "?" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      e.preventDefault();
+      openHelp();
+    });
+    // Clicking the backdrop closes it: the click lands on the <dialog> itself only outside its content box.
+    helpDialog.addEventListener("click", e => { if (e.target === helpDialog) helpDialog.close(); });
+    helpDialog.addEventListener("close", () => {
+      try { localStorage.setItem(HELP_SEEN_KEY, "1"); } catch {}  // private mode can throw; worst case the help shows again
+    });
+    // First visit only: a returning listener shouldn't have to dismiss it every time.
+    let helpSeen = false;
+    try { helpSeen = localStorage.getItem(HELP_SEEN_KEY) === "1"; } catch {}
+    if (!helpSeen) openHelp();
+
+    // ── Analytics (PostHog) ───────────────────────────────────────────────────
+    // Mirror of posthogInitOptions in static/utils.js (tested there): change both.
+    function posthogInitOptions(apiHost) {
+      return {
+        api_host: apiHost,
+        persistence: "memory",               // no cookie or localStorage ID: no consent banner needed
+        disable_session_recording: true,     // clicks and page loads only, never the screen
+        capture_exceptions: true,            // browser errors join the backend's in Error Tracking
+        person_profiles: "identified_only",  // anonymous listeners get no person profile
+      };
+    }
+
+    // Mirror of listenSeconds in static/utils.js (tested there): change both.
+    function listenSeconds(startMs, endMs) {
+      return Math.max(0, Math.round((endMs - startMs) / 1000));  // a clock moved backwards never reports negative time
+    }
+
+    // Mirror of analyticsHeaders in static/utils.js (tested there): change both.
+    function analyticsHeaders(ph) {
+      if (!ph || !ph.__loaded) return {};  // not loaded or not initialised: nothing to link
+      try {
+        const headers = { "X-POSTHOG-DISTINCT-ID": String(ph.get_distinct_id()) };
+        const sessionId = ph.get_session_id();
+        if (sessionId) headers["X-POSTHOG-SESSION-ID"] = String(sessionId);
+        return headers;
+      } catch {
+        return {};  // analytics must never break the request it decorates
+      }
+    }
+
+    // Every custom event goes through here, so a blocked or unconfigured posthog-js is a silent no-op.
+    function track(event, properties, options) {
+      try {
+        if (window.posthog?.__loaded) window.posthog.capture(event, properties, options);
+      } catch {}  // analytics must never break the player
+    }
+
+    // Mirror of nextListen in static/utils.js (tested there): change both.
+    function nextListen(state, event, now) {
+      // pageshow only matters on a bfcache restore with audio still going; "playing" won't re-fire then.
+      const opens = event.type === "playing"
+        || (event.type === "pageshow" && event.persisted && event.playing);
+      if (opens) {
+        // Already open (rebuffer, retry, restore after a pagehide that didn't fire) or nothing selected: no-op.
+        if (state || !event.station) return { state, emit: null };
+        const opened = { station: event.station, startedAt: now };
+        return { state: opened, emit: { event: "station_played", properties: { station: opened.station }, options: undefined } };
+      }
+      const closes = ["pause", "ended", "stop", "error-final", "pagehide"].includes(event.type);
+      // Nothing open (e.g. the pause that audio.pause() fires inside stopPlay()): emit nothing, so one stop only.
+      if (!closes || !state) return { state, emit: null };
+      return {
+        state: null,
+        emit: {
+          event: "station_stopped",
+          properties: { station: state.station, listen_seconds: listenSeconds(state.startedAt, now) },
+          // pagehide may cancel a normal request; sendBeacon survives the page unloading.
+          options: event.type === "pagehide" ? { transport: "sendBeacon" } : undefined,
+        },
+      };
+    }
+
+    // The only writer of currentListen: every audio/page handler describes what happened and nextListen decides.
+    function applyListen(event) {
+      const r = nextListen(currentListen, event, Date.now());
+      currentListen = r.state;
+      if (r.emit) track(r.emit.event, r.emit.properties, r.emit.options);
+    }
+    // Name of the selected station, or null before the first selection (nextListen then opens nothing).
+    function activeStationName() { return activeIdx >= 0 ? STATIONS[activeIdx].name : null; }
+
+    // pagehide, not beforeunload: it fires reliably on mobile Safari and doesn't block the back/forward cache.
+    window.addEventListener("pagehide", () => applyListen({ type: "pagehide" }));
+    // Restored from the back/forward cache: pagehide closed the listen, and "playing" won't re-fire
+    // if the audio kept going, so reopen it here. persisted is false on a normal load: ignore those.
+    window.addEventListener("pageshow", e => {
+      applyListen({ type: "pageshow", persisted: e.persisted, playing, station: activeStationName() });
+    });
+
+    // The no-external bundle, not array.js: array.js lazy-loads extra scripts
+    // from PostHog's own host, which would sidestep the integrity check below.
+    // Regenerate integrity when bumping the version (same curl as hls.js above).
+    const POSTHOG_JS_URL = "https://cdn.jsdelivr.net/npm/posthog-js@1.458.9/dist/array.no-external.js";
+    const POSTHOG_JS_SRI = "sha384-UHF40x0KIjgEqYjTormcmgS4IgEXPIejsnLZN+3FJfY3y4rphp7Jg9QnALmwsm2z";
+
+    async function startAnalytics() {
+      let config;
+      try {
+        config = (await (await fetch("/api/analytics-config")).json()).posthog;
+      } catch {
+        return;  // analytics must never break the player
+      }
+      if (!config) return;  // server has no token (e.g. make dev): load nothing at all
+      const script = document.createElement("script");
+      script.src = POSTHOG_JS_URL;
+      script.integrity = POSTHOG_JS_SRI;  // set before insertion, or the browser fetches without checking
+      script.crossOrigin = "anonymous";    // SRI on a cross-origin script only runs in CORS mode
+      script.onload = () => window.posthog.init(config.token, posthogInitOptions(config.host));
+      document.head.appendChild(script);
+    }
+
+    // ── Boot ──────────────────────────────────────────────────────────────────
+    loadStations();
+    startAnalytics();  // after stations: the player shouldn't wait on a 140 KB analytics bundle
+  </script>
+
+</body>
+</html>

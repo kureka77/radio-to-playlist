@@ -1,0 +1,36 @@
+# Caddy reverse proxy with automatic TLS
+# The site address comes from the DOMAIN environment variable (set in .env);
+# it falls back to localhost when DOMAIN is unset.
+
+{$DOMAIN:localhost} {
+	# Proxy all traffic to nginx (which handles static files + API routing)
+	reverse_proxy nginx:80
+
+	# Caddy handles TLS automatically via Let's Encrypt
+	# For staging/testing, uncomment to use Let's Encrypt staging:
+	# tls {
+	#     ca https://acme-staging-v02.api.letsencrypt.org/directory
+	# }
+
+	# Security headers
+	header {
+		# HSTS at 5 min while the deploy is a two-way door: browsers forget it
+		# quickly if TLS has to be rolled back.
+		# Raise stepwise (1 week, 1 month, 1 year) once HTTPS has been stable ~2 weeks.
+		# Add includeSubDomains only when EVERY subdomain serves valid TLS.
+		# Never add preload casually.
+		Strict-Transport-Security "max-age=300"
+		# Prevent clickjacking
+		X-Frame-Options "DENY"
+		# Prevent MIME-type sniffing
+		X-Content-Type-Options "nosniff"
+		# Basic XSS protection (modern browsers have built-in, but belt+suspenders)
+		X-XSS-Protection "1; mode=block"
+	}
+
+	# Access logging
+	log {
+		output stdout
+		format console
+	}
+}

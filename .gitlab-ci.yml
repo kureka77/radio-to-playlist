@@ -1,0 +1,447 @@
+# GitLab CI — the single pipeline. It replaced the GitHub Actions workflows
+# (ci, sonar, codeql, claude-code-review), and job names still follow them.
+#
+# Required CI/CD variables are set in Settings → CI/CD → Variables. Every job that needs a credential skips itself when
+# that credential is absent, so a pipeline with no variables set is still green.
+
+# Run on merge requests and on the default branch, never both for one push.
+# Without the second rule a push to a branch with an open MR starts two identical
+# pipelines — GitLab's equivalent of GitHub's push + pull_request double trigger.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # Scheduled runs carry the weekly SAST re-scan CodeQL used to do on cron.
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+  # A new push to the same ref cancels the older pipeline's running jobs, not
+  # just its pending ones. That only reaches jobs marked interruptible (see
+  # default: below); a rebase used to pay for two or three full pipelines.
+  auto_cancel:
+    on_new_commit: interruptible
+
+# Every job may be cancelled by a newer push. Pages opts out (deploy stage).
+default:
+  interruptible: true
+
+# --------------------------------------------------------------------------- #
+# When jobs run — sized to the 400 free compute minutes a month
+# --------------------------------------------------------------------------- #
+# December 2026 overran the quota: a ~13-minute pipeline ran for every MR push
+# and again for every merge to main. The rules below keep the full suite where
+# it catches something and drop it where it only repeats a result.
+
+# Files whose change can alter a test, scan or Sonar result. An MR touching only
+# docs/, images or other tooling skips the heavy jobs. When adding a file that
+# tests read, add it here, otherwise its MRs pass without running the tests.
+.code-paths: &code-paths
+  - "**/*.py"
+  - "tests/**/*"
+  - "static/*.{html,css,js}"
+  - "stations.json"
+  - "requirements*.txt"
+  - "package.json"
+  - "vitest.config.js"
+  - "pytest.ini"
+  - "sonar-project.properties"
+  - "Dockerfile"
+  - ".gitlab-ci.yml"
+
+# test-backend, test-frontend: on MRs only when code changed. On main they
+# always run, because Sonar's main analysis needs their coverage reports.
+.rules-tests: &rules-tests
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    changes: *code-paths
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    when: never
+  - when: on_success
+
+# Postgres tests, dependency audits: on MRs when code changed, and on scheduled
+# or manual runs. Skipped on main: a squash merge lands the exact tree the MR
+# pipeline just passed, so re-running them there repeats a known result.
+.rules-mr-and-scheduled: &rules-mr-and-scheduled
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    changes: *code-paths
+  - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+
+stages:
+  - test
+  - security
+  - quality
+  - review
+  - deploy
+
+# CodeQL replacement. GitLab's SAST template runs Semgrep over Python and
+# JavaScript and is free on every tier; on Free the findings land as a job
+# artifact (gl-sast-report.json) rather than in the MR widget, which is Ultimate.
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+
+variables:
+  # The SAST template only runs in branch pipelines unless this is set, and the
+  # workflow rules above never create a branch pipeline for an open MR.
+  AST_ENABLE_MR_PIPELINES: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  npm_config_cache: "$CI_PROJECT_DIR/.cache/npm"
+
+# --------------------------------------------------------------------------- #
+# Shared setup
+# --------------------------------------------------------------------------- #
+
+# Same build dependencies as the Dockerfile. vibra is installed from a pinned git
+# commit and compiles a C++ extension at install time, so pip needs cmake, a
+# compiler and libcurl headers; GitHub's ubuntu-latest runner happened to ship
+# them, the slim Python image does not.
+.apt-build-deps: &apt-build-deps
+  - apt-get update -qq
+  - apt-get install -y -qq --no-install-recommends ffmpeg cmake build-essential libcurl4-openssl-dev git
+
+.python:
+  image: python:3.14-slim
+  cache:
+    # Keyed on the requirement files so a dependency change starts a fresh cache
+    # instead of slowly accumulating stale wheels.
+    key:
+      files: [requirements.txt, requirements-dev.txt]
+    paths: [.cache/pip]
+  before_script:
+    - *apt-build-deps
+    - pip install -r requirements.txt -r requirements-dev.txt
+
+.node:
+  # node:20's npm 10.8 crashes resolving Vitest 5 ("reading 'edgesOut'");
+  # node:22 is kept even though the committed lockfile now guides resolution.
+  image: node:22
+  cache:
+    key:
+      # Keyed on the lockfile: it changes exactly when the installed tree does.
+      files: [package-lock.json]
+    paths: [.cache/npm]
+  before_script:
+    # npm ci installs the lockfile's exact tree and fails if it has drifted from
+    # package.json, so CI tests and audits what was committed.
+    - npm ci --prefer-offline
+
+# --------------------------------------------------------------------------- #
+# Tests
+# --------------------------------------------------------------------------- #
+
+test-backend:
+  extends: .python
+  stage: test
+  rules: *rules-tests
+  script:
+    # Coverage is collected here rather than in a separate Sonar run (as the
+    # GitHub sonar.yml did) so the suite runs once and the report is handed to
+    # the sonarqube job as an artifact.
+    - >
+      pytest
+      --cov=main --cov=database --cov=models --cov=spotify
+      --cov=shazam_fallback --cov=sunshine_playlist --cov=config
+      --cov-report=xml --cov-report=term
+  coverage: '/^TOTAL.*\s+(\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    paths: [coverage.xml]
+    reports:
+      # Shows covered/uncovered lines in the MR diff view.
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    expire_in: 1 week
+
+# Same suite, real PostgreSQL. Prod runs Postgres while dev and the default
+# test run use SQLite, and the two engines disagree in ways that matter:
+# asyncpg rejects a tz-aware datetime for the naive TIMESTAMP column that
+# started_at is, while SQLite silently accepts it. That gap once shipped a
+# bug to production — every local check passed, and it only surfaced on a
+# real deploy. This job is what closes it.
+test-backend-postgres:
+  extends: .python
+  stage: test
+  rules: *rules-mr-and-scheduled
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: test
+    POSTGRES_PASSWORD: test
+    POSTGRES_DB: test
+    # Services are reached by alias, not localhost — the job and the database
+    # are separate containers on a shared network.
+    TEST_DATABASE_URL: postgresql+asyncpg://test:test@postgres:5432/test
+  script:
+    # GitLab services have no health check, so without this the job races the
+    # container and every test fails on connection refused. Postgres only opens
+    # its TCP port once initdb has finished, so a successful connect means ready.
+    - |
+      for i in $(seq 1 30); do
+        python -c "import socket; socket.create_connection(('postgres', 5432), 2)" && break
+        echo "waiting for postgres ($i)"; sleep 2
+      done
+    - pytest
+
+test-frontend:
+  extends: .node
+  stage: test
+  rules: *rules-tests
+  script:
+    # One Vitest run produces both the pass/fail result and the LCOV report
+    # Sonar reads; npm test would run the same suite a second time.
+    - npx vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text
+  artifacts:
+    when: always
+    paths: [coverage/lcov.info]
+    expire_in: 1 week
+
+# --------------------------------------------------------------------------- #
+# Security
+# --------------------------------------------------------------------------- #
+
+npm-audit:
+  extends: .node
+  stage: security
+  needs: []
+  rules: *rules-mr-and-scheduled
+  script:
+    - npm audit
+
+security-python:
+  image: python:3.14-slim
+  stage: security
+  needs: []
+  rules: *rules-mr-and-scheduled
+  before_script:
+    # pip-audit resolves requirements by installing them into a throwaway venv,
+    # which builds vibra — hence the same build deps as the test jobs.
+    - *apt-build-deps
+    - pip install bandit pip-audit
+  script:
+    # Bandit is a Python SAST pass — hardcoded credentials, shell injection,
+    # unsafe deserialisation, weak crypto. Tests are excluded: assert-based
+    # patterns there trip rules that only matter in production code.
+    - bandit -r . -x ./tests,./venv,./node_modules,./.cache -ll
+    # Dependency CVEs. vibra is installed from a pinned git commit rather than
+    # PyPI, so pip-audit cannot look it up and skips it — that is expected, and
+    # --strict would fail the build on that skip alone rather than on a real
+    # vulnerability.
+    - pip-audit -r requirements.txt -r requirements-dev.txt
+
+# Secret scanning. The other scanners look for vulnerable code and vulnerable
+# dependencies; neither notices a credential committed by mistake. This repo
+# handles a Spotify refresh token, a Postgres password and (via .env) real
+# secrets, so the failure mode is live rather than theoretical.
+#
+# Kept as an explicit gitleaks job rather than GitLab's Secret-Detection template
+# so .gitleaks.toml (and its one reviewed allowlist entry) keeps applying.
+secrets-scan:
+  image:
+    name: zricethezav/gitleaks:v8.30.1
+    # The image's entrypoint is the gitleaks binary itself; GitLab needs a shell.
+    entrypoint: [""]
+  stage: security
+  needs: []
+  variables:
+    # A secret is only really gone once it is out of *history*. A shallow clone
+    # (GitLab's default is 20 commits) would pass a repo whose older commit
+    # leaked a key.
+    GIT_DEPTH: 0
+  script:
+    # The runner clones as a different user than the image runs as; without this
+    # git refuses the repo as "dubious ownership" and gitleaks sees no history.
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    # --redact so a finding never echoes the secret itself into build logs,
+    # which would leak it a second time. Rules come from .gitleaks.toml.
+    - gitleaks detect --no-banner --redact --verbose
+
+# Container scanning. bandit covers our Python, pip-audit and npm audit cover
+# our dependencies — none of them see the base image. Most of the bytes we
+# actually ship come from python:3.14-slim, and its CVEs are invisible to
+# every other job here.
+container-scan:
+  image: docker:29.9
+  services:
+    - docker:29.9-dind
+  stage: security
+  needs: []
+  # The costliest job (~4.6 min: a full image build). Base-image CVEs appear
+  # over time, not per MR, so it runs on scheduled and manual pipelines, and
+  # on MRs only when the image itself changes. On every MR it used a third
+  # of December's quota.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [Dockerfile, .dockerignore, requirements.txt, .gitlab-ci.yml]
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+  variables:
+    # TLS between the job and the dind daemon; the runner shares the certs
+    # through this directory.
+    DOCKER_TLS_CERTDIR: "/certs"
+    TRIVY_VERSION: "0.76.1"
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/trivy"
+  cache:
+    # The vulnerability DB is ~70 MB; caching it saves a download per run and
+    # avoids ghcr.io rate limits.
+    key: trivy-db
+    paths: [.cache/trivy]
+  before_script:
+    - >
+      wget -qO- "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+      | tar -xz -C /usr/local/bin trivy
+    - trivy --version
+  script:
+    - docker build --target prod -t afterhours-fm:ci .
+    # Scanned from a tarball rather than through the daemon socket: the daemon
+    # lives in the dind service container, and the tarball keeps Trivy's view
+    # independent of how it is reached.
+    - docker save -o image.tar afterhours-fm:ci
+    # --pkg-types os: OS packages only. Each scanner here owns exactly one layer:
+    # pip-audit covers Python dependencies, npm audit covers JavaScript, and the
+    # base image's Debian packages are what nothing else sees. Letting Trivy
+    # also scan Python packages produced pure noise — it reported a setuptools
+    # version the image does not actually ship (verified by exporting the
+    # filesystem: only 84.0.0 is present), and flagged the msgpack that pip
+    # vendors internally, which no pip release has yet bumped and which the app
+    # never imports. (The GitHub action called this input `vuln-type`; the CLI
+    # flag is --pkg-types.)
+    #
+    # --ignore-unfixed: unfixed CVEs are the overwhelming majority here: this
+    # image carries 274 HIGH and 18 CRITICAL OS findings for which Debian has
+    # published no fix, and every one disappears under this flag. Failing on
+    # them would make the job permanently red and therefore ignored; failing
+    # only on fixable ones keeps a red X meaningful.
+    - >
+      trivy image --input image.tar
+      --pkg-types os
+      --ignore-unfixed
+      --severity HIGH,CRITICAL
+      --exit-code 1
+      --format table
+
+# --------------------------------------------------------------------------- #
+# Quality gate
+# --------------------------------------------------------------------------- #
+
+sonarqube:
+  image:
+    name: sonarsource/sonar-scanner-cli:12.2
+    entrypoint: [""]
+  stage: quality
+  # Pulls coverage.xml and coverage/lcov.info from the test jobs. Without these
+  # Sonar reports 0% coverage and fails "coverage on new code".
+  needs:
+    # optional: an MR that skipped the tests (no code changed) also skips this
+    # job, but without optional GitLab rejects the pipeline as invalid.
+    - job: test-backend
+      artifacts: true
+      optional: true
+    - job: test-frontend
+      artifacts: true
+      optional: true
+  variables:
+    # Sonar uses blame data for "new code"; a shallow clone makes every line look new.
+    GIT_DEPTH: 0
+    SONAR_USER_HOME: "$CI_PROJECT_DIR/.cache/sonar"
+  cache:
+    key: sonar
+    paths: [.cache/sonar]
+  rules:
+    # Skips itself when SONAR_TOKEN is absent, so a fork never goes red for want
+    # of a credential it cannot have. On MRs, only when code changed.
+    - if: $SONAR_TOKEN && $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *code-paths
+    - if: $SONAR_TOKEN && $CI_PIPELINE_SOURCE != "merge_request_event"
+  script:
+    # An empty SONAR_HOST_URL is not the same as an unset one: the scanner tries
+    # to connect to "" and fails. Unset means the default, SonarQube Cloud.
+    - if [ -z "${SONAR_HOST_URL:-}" ]; then unset SONAR_HOST_URL; fi
+    # Blocks on the quality gate rather than uploading and passing regardless.
+    - sonar-scanner -Dsonar.qualitygate.wait=true
+
+# --------------------------------------------------------------------------- #
+# Claude Code MR review (replaces claude-code-review.yml)
+# --------------------------------------------------------------------------- #
+
+# Advisory review posted as an MR comment. Claude runs with read-only tools and
+# without any GitLab credential in its environment; only the follow-up curl
+# step, which Claude never sees, holds the token that can write the comment.
+claude-review:
+  image: node:22
+  stage: review
+  needs: []
+  allow_failure: true
+  variables:
+    # The diff is taken against the MR's merge base, which a shallow clone may
+    # not contain.
+    GIT_DEPTH: 0
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "merge_request_event"
+      when: never
+    # Dependency bumps are reviewed by their changelogs, not by a model.
+    - if: $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//
+      when: never
+    - if: $CLAUDE_CODE_OAUTH_TOKEN && $GITLAB_REVIEW_TOKEN
+  before_script:
+    - npm install -g @anthropic-ai/claude-code@2.1.309
+    # The runner leaves the job token in the origin URL. Strip it so nothing in
+    # the working tree carries a credential Claude could read and echo into the
+    # comment it writes.
+    - git remote set-url origin "$CI_PROJECT_URL.git"
+  script:
+    - |
+      # env -u removes every credential except Claude's own from the child
+      # process. A prompt-injected diff can make the model print anything it
+      # can see, and its output becomes an MR comment.
+      env -u GITLAB_REVIEW_TOKEN -u SONAR_TOKEN \
+          -u CI_JOB_TOKEN -u CI_BUILD_TOKEN -u CI_REPOSITORY_URL \
+          -u CI_REGISTRY_PASSWORD -u CI_DEPENDENCY_PROXY_PASSWORD \
+        claude -p "Review the changes in this merge request: run
+      'git diff ${CI_MERGE_REQUEST_DIFF_BASE_SHA}...HEAD' and read surrounding code
+      as needed. Report only real bugs, security issues and violations of CLAUDE.md,
+      each with file:line and a one-line fix. If there is nothing worth flagging,
+      say so in one sentence. Output GitLab-flavoured Markdown only." \
+          --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)" \
+          --disallowedTools "Edit,Write,WebFetch,WebSearch" \
+          --max-turns 30 \
+          --output-format text > review.md
+    # EU AI Act Art. 50 transparency: the comment says plainly that a model wrote it.
+    - |
+      {
+        echo "> 🤖 **AI-generated review** (Claude Code, pipeline [#${CI_PIPELINE_ID}](${CI_PIPELINE_URL})). Advisory only — verify before acting."
+        echo
+        cat review.md
+      } > note.md
+    # node is already in the image; it JSON-encodes the body without adding jq.
+    - node -e 'process.stdout.write(JSON.stringify({body:require("fs").readFileSync("note.md","utf8")}))' > note.json
+    - >
+      curl --fail-with-body -sS -X POST
+      -H "PRIVATE-TOKEN: ${GITLAB_REVIEW_TOKEN}"
+      -H "Content-Type: application/json"
+      --data @note.json
+      "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/merge_requests/${CI_MERGE_REQUEST_IID}/notes"
+      > /dev/null
+  artifacts:
+    when: always
+    paths: [review.md]
+    expire_in: 1 week
+
+# --------------------------------------------------------------------------- #
+# Project page (replaces GitHub Pages)
+# --------------------------------------------------------------------------- #
+
+pages:
+  image: alpine:3.24
+  stage: deploy
+  needs: []
+  # A half-finished deploy is worse than a slightly stale page.
+  interruptible: false
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
+  script:
+    # Only the page and its images. docs/ also holds internal design notes
+    # (PRD, architecture) that were never meant to be served.
+    - mkdir public
+    - cp docs/index.html docs/*.webp docs/*.jpg public/
+  artifacts:
+    paths: [public]
