@@ -58,7 +58,9 @@ the rest of the chain.
   mount
 - **Album art** — Shazam matches bring their own; ICY-sourced tracks get art via a
   Spotify search, cached indefinitely per track
-- **Add to Spotify** — saves the current track to your Liked Songs in one click
+- **Add to Spotify** — saves the current track to your Liked Songs, any of your
+  playlists, or a new one; your choice is remembered, and tracks you already have show
+  an *In your library* badge
 - **Persistent history** — every identified track is written to PostgreSQL (prod) or
   SQLite (local), tagged with its station, and survives restarts
 - **Keyboard control** — <kbd>Space</kbd> toggles play/pause
@@ -73,7 +75,7 @@ the rest of the chain.
 | Database | PostgreSQL 16 (prod), SQLite (local) | Async SQLAlchemy 2 via asyncpg / aiosqlite; no ORM migrations, an idempotent startup guard instead |
 | Frontend | Vanilla HTML, CSS and JS | No framework, no build step; all client JS is inline in `static/index.html` |
 | Playback | Native `<audio>`, [hls.js](https://github.com/video-dev/hls.js) 1.5 for HLS | hls.js loaded from jsDelivr with subresource integrity |
-| Integrations | Spotify Web API | Cover art lookup, and OAuth "Add to Spotify" into each visitor's own Liked Songs |
+| Integrations | Spotify Web API | Cover art lookup, and OAuth "Add to Spotify" into each visitor's own Liked Songs or playlists |
 | Edge | Caddy 2 (auto-TLS) → nginx | Caddy terminates HTTPS; nginx serves `static/` and proxies `/api/` |
 | Hosting | Docker Compose on a DigitalOcean Droplet | London (LON1) region |
 | Analytics | PostHog (EU), posthog-js | Cookieless web analytics plus server-side events and logs |

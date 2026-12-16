@@ -2,12 +2,12 @@
 
 This runbook provisions a DigitalOcean Droplet running the Afterhours stack
 with automatic TLS via Caddy. It records the steps as run for the live
-deployment at `radio.kureka.uk` (2026-12-12).
+deployment; replace `<domain>` with your own hostname throughout.
 
 ## Prerequisites
 
 - DigitalOcean account
-- DNS control for the domain (here: the `kureka.uk` zone on Cloudflare)
+- DNS control for the domain (here: a zone on Cloudflare)
 - A dedicated SSH key for the Droplet (§1)
 - `glab` authenticated to the GitLab project (optional, to register the deploy key from the CLI)
 
@@ -60,9 +60,9 @@ own and trip the server's failed-auth limit. `ssh afterhours` is root;
 
 ## 2. Point DNS at the Droplet
 
-1. In the `kureka.uk` Cloudflare zone, create an A record for the subdomain the site
-   runs on: name `radio` → `radio.kureka.uk` → Droplet IP. Don't reuse the bare
-   `kureka.uk` record: it already points at something else.
+1. In your DNS zone (here Cloudflare), create an A record for the subdomain the site
+   runs on, e.g. name `radio` → `radio.example.com` → Droplet IP. A dedicated subdomain
+   avoids touching an apex record that may already point at something else.
 2. **Proxy status: DNS only (grey cloud).** Caddy terminates TLS and must answer the
    ACME HTTP-01 challenge itself. Proxied, Cloudflare answers instead and issuance fails.
 3. Use that hostname as `DOMAIN` in `.env` (§5) and in every `<domain>` below.
@@ -179,7 +179,7 @@ Settings → Repository → Deploy keys, "Grant write permissions" unchecked) or
 from your Mac:
 
 ```bash
-glab api -X POST "projects/kureka77%2Fafterhours-fm/deploy_keys" \
+glab api -X POST "projects/<namespace>%2F<project>/deploy_keys" \
   -f title="afterhours-fm droplet (read-only)" -f key="<contents of .pub>" -F can_push=false
 ```
 
@@ -187,7 +187,7 @@ Then verify and clone:
 
 ```bash
 ssh -T git@gitlab.com    # "Welcome to GitLab"
-cd /opt && git clone git@gitlab.com:kureka77/afterhours-fm.git && cd afterhours-fm
+cd /opt && git clone git@gitlab.com:<namespace>/<project>.git && cd afterhours-fm
 ```
 
 ### Create the .env file
@@ -203,7 +203,7 @@ nano .env
 Fill in:
 
 ```bash
-DOMAIN=radio.kureka.uk                   # NOT in .env.example: add this line
+DOMAIN=<domain>                   # NOT in .env.example: add this line
 POSTGRES_PASSWORD=<generated above>
 POSTHOG_PROJECT_TOKEN=<token>            # replace the <placeholder>, don't leave it
 POSTHOG_HOST=https://eu.i.posthog.com    # EU host. Both also switch on browser analytics (§9)
@@ -211,7 +211,7 @@ OTLP_ENDPOINT=https://eu.i.posthog.com/i/v1/traces   # traces to PostHog (§9); 
 OTLP_API_KEY=<same value as POSTHOG_PROJECT_TOKEN>
 SPOTIFY_CLIENT_ID=<id>
 SPOTIFY_CLIENT_SECRET=<secret>
-SPOTIFY_REDIRECT_URI=https://radio.kureka.uk/api/spotify/callback
+SPOTIFY_REDIRECT_URI=https://<domain>/api/spotify/callback
 ```
 
 Without `DOMAIN`, `docker-compose.caddy.yml` refuses to start (`${DOMAIN:?}`).
@@ -433,7 +433,7 @@ Swap is not enabled. See §3 "Add 2 GB swap".
 
 ### Spotify callback fails
 
-- Ensure the Spotify app's redirect URI matches: `https://radio.kureka.uk/api/spotify/callback`
+- Ensure the Spotify app's redirect URI matches: `https://<domain>/api/spotify/callback`
 - Check SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SPOTIFY_REDIRECT_URI in `.env`
 - "Not on allowlist" on save: add that Spotify account under the app's User Management
 
